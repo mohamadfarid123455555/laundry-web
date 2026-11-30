@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7fb">
+  <title>Ringkasan Hari Ini — Rapi Laundry</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="summary-page">
+  <div class="dashboard-shell">
+    <aside class="dashboard-sidebar" id="dashboard-sidebar" aria-label="Menu samping">
+      <a class="sidebar-brand" href="#dashboard"><span class="brand-mark">R</span><span>Rapi Laundry<small>Cabang Sudirman</small></span></a>
+      <p class="sidebar-label">MENU UTAMA</p>
+      <nav class="dashboard-nav" aria-label="Navigasi dashboard">
+        <a class="dashboard-nav-item active" href="#dashboard" aria-current="page"><span>▦</span>Dashboard</a>
+        <a class="dashboard-nav-item" href="#pesanan"><span>▤</span>Pesanan</a>
+        <a class="dashboard-nav-item" href="#pelanggan"><span>♙</span>Pelanggan</a>
+        <a class="dashboard-nav-item" href="#layanan"><span>◇</span>Layanan & Tarif</a>
+        <a class="dashboard-nav-item" href="#laporan"><span>▥</span>Laporan</a>
+        <a class="dashboard-nav-item" href="#pengaturan"><span>⚙</span>Pengaturan</a>
+      </nav>
+      <div class="sidebar-profile"><span class="profile-avatar">A</span><span><strong>Admin</strong><small>Administrator</small></span></div>
+    </aside>
+    <div class="dashboard-content">
+      <header class="mobile-dashboard-bar"><button class="sidebar-toggle" id="sidebar-toggle" aria-label="Buka menu">☰</button><strong>Dashboard</strong><span class="brand-mark">R</span></header>
+      <div class="sidebar-scrim" id="sidebar-scrim"></div>
+      <main class="summary-main" id="dashboard">
+    <header class="page-header">
+      <div>
+        <div class="eyebrow">RAPI LAUNDRY · DASHBOARD</div>
+        <h1>Ringkasan hari ini</h1>
+        <p>Pantau pesanan dan pemasukan laundry hari ini.</p>
+      </div>
+      <div class="today-date">Ringkasan operasional</div>
+    </header>
+    <section class="metrics" aria-label="Ringkasan hari ini">
+      <article class="metric">
+        <div class="metric-top"><span>Pesanan masuk</span><span class="metric-icon blue" aria-hidden="true">＋</span></div>
+        <strong>38</strong>
+        <small>Pesanan diterima hari ini</small>
+      </article>
+      <article class="metric">
+        <div class="metric-top"><span>Sedang diproses</span><span class="metric-icon orange" aria-hidden="true">◷</span></div>
+        <strong>12</strong>
+        <small>Pesanan dalam pengerjaan</small>
+      </article>
+      <article class="metric">
+        <div class="metric-top"><span>Siap diambil</span><span class="metric-icon purple" aria-hidden="true">✓</span></div>
+        <strong>14</strong>
+        <small>Menunggu diambil pelanggan</small>
+      </article>
+      <article class="metric">
+        <div class="metric-top"><span>Pemasukan hari ini</span><span class="metric-icon green" aria-hidden="true">Rp</span></div>
+        <strong class="money">Rp 1.425.000</strong>
+        <small>Total pembayaran tercatat hari ini</small>
+      </article>
+    </section>
+    <footer class="summary-footer">Rapi Laundry <span>·</span> Ringkasan hari ini</footer>
+      </main>
+    </div>
+  </div>
+  <script src="script.js"></script>
+</body>
+</html>
+
+

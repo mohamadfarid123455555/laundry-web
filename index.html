@@ -13,10 +13,11 @@
       <a class="sidebar-brand" href="#dashboard"><span class="brand-mark">R</span><span>Rapi Laundry<small>Cabang Sudirman</small></span></a>
       <p class="sidebar-label">MENU UTAMA</p>
       <nav class="dashboard-nav" aria-label="Navigasi dashboard">
-        <a class="dashboard-nav-item active" href="#dashboard" aria-current="page"><span>▦</span>Dashboard</a>
-        <a class="dashboard-nav-item" href="#input-pemasukan-setrika"><span>＋</span>Input Pemasukan (Order Setrika)</a>
-        <a class="dashboard-nav-item" href="#pesanan"><span>▤</span>Pesanan</a>
-        <a class="dashboard-nav-item" href="#pelanggan"><span>♙</span>Pelanggan</a>
+        <a class="dashboard-nav-item active" href="#dashboard" data-view-link="dashboard" aria-current="page"><span>▦</span>Dashboard</a>
+        <a class="dashboard-nav-item" href="#input-pemasukan-setrika" data-view-link="income"><span>＋</span>Input Pemasukan (Order Setrika)</a>
+        <a class="dashboard-nav-item" href="#input-pengeluaran-operasional" data-view-link="expense"><span>−</span>Input Pengeluaran (Operasional)</a>
+        <a class="dashboard-nav-item" href="#riwayat-transaksi" data-view-link="history"><span>▤</span>Riwayat Transaksi</a>
+        <a class="dashboard-nav-item" href="#pelanggan" data-view-link="customers"><span>♙</span>Pelanggan</a>
         <a class="dashboard-nav-item" href="#layanan"><span>◇</span>Layanan & Tarif</a>
         <a class="dashboard-nav-item" href="#laporan"><span>▥</span>Laporan</a>
         <a class="dashboard-nav-item" href="#pengaturan"><span>⚙</span>Pengaturan</a>
@@ -26,8 +27,8 @@
     <div class="dashboard-content">
       <header class="mobile-dashboard-bar"><button class="sidebar-toggle" id="sidebar-toggle" aria-label="Buka menu">☰</button><strong>Dashboard</strong><span class="brand-mark">R</span></header>
       <div class="sidebar-scrim" id="sidebar-scrim"></div>
-      <main class="summary-main" id="dashboard">
-    <header class="page-header">
+      <main class="summary-main" id="app-main">
+    <header class="page-header page-view" data-view="dashboard">
       <div>
         <div class="eyebrow">RAPI LAUNDRY · DASHBOARD</div>
         <h1>Ringkasan keuangan</h1>
@@ -35,28 +36,28 @@
       </div>
       <div class="today-date">Ringkasan operasional</div>
     </header>
-    <section class="finance-overview" aria-label="Ringkasan keuangan">
+    <section class="finance-overview page-view" data-view="dashboard" aria-label="Ringkasan keuangan">
       <section class="finance-period" aria-labelledby="today-finance-title">
         <header class="finance-period-header"><div><h2 id="today-finance-title">Hari Ini</h2><p>Ringkasan arus kas harian</p></div><span class="period-date" id="today-period-date"></span></header>
         <div class="finance-grid">
-          <article class="finance-card income-card"><span class="finance-label">Pemasukan lunas</span><strong id="today-income">Rp 1.425.000</strong><small>Uang masuk dari pembayaran lunas</small></article>
-          <article class="finance-card expense-card"><span class="finance-label">Pengeluaran</span><strong id="today-expense">Rp 350.000</strong><small>Biaya operasional hari ini</small></article>
-          <article class="finance-card profit-card"><span class="finance-label">Laba bersih</span><strong id="today-profit">Rp 1.075.000</strong><small>Pemasukan lunas dikurangi pengeluaran</small></article>
-          <article class="finance-card receivable-card"><span class="finance-label">Piutang</span><strong id="today-receivable">Rp 275.000</strong><small>Belum dibayar · tidak dihitung sebagai kas masuk</small></article>
+          <article class="finance-card income-card"><span class="finance-label">Pemasukan lunas</span><strong id="today-income">Rp 0</strong><small>Uang masuk dari pembayaran lunas</small></article>
+          <article class="finance-card expense-card"><span class="finance-label">Pengeluaran</span><strong id="today-expense">Rp 0</strong><small>Biaya operasional hari ini</small></article>
+          <article class="finance-card profit-card"><span class="finance-label">Laba bersih</span><strong id="today-profit">Rp 0</strong><small>Pemasukan lunas dikurangi pengeluaran</small></article>
+          <article class="finance-card receivable-card"><span class="finance-label">Piutang</span><strong id="today-receivable">Rp 0</strong><small>Belum dibayar · tidak dihitung sebagai kas masuk</small></article>
         </div>
       </section>
       <section class="finance-period" aria-labelledby="month-finance-title">
         <header class="finance-period-header"><div><h2 id="month-finance-title">Bulan Ini</h2><p>Akumulasi arus kas bulanan</p></div><span class="period-date" id="month-period-date"></span></header>
         <div class="finance-grid">
-          <article class="finance-card income-card"><span class="finance-label">Pemasukan lunas</span><strong id="month-income">Rp 18.750.000</strong><small>Total uang masuk dari pembayaran lunas</small></article>
-          <article class="finance-card expense-card"><span class="finance-label">Pengeluaran</span><strong id="month-expense">Rp 5.200.000</strong><small>Total biaya operasional bulan ini</small></article>
-          <article class="finance-card profit-card"><span class="finance-label">Laba bersih</span><strong id="month-profit">Rp 13.550.000</strong><small>Pemasukan lunas dikurangi pengeluaran</small></article>
-          <article class="finance-card receivable-card"><span class="finance-label">Piutang</span><strong id="month-receivable">Rp 1.350.000</strong><small>Order belum dibayar · di luar pemasukan lunas</small></article>
+          <article class="finance-card income-card"><span class="finance-label">Pemasukan lunas</span><strong id="month-income">Rp 0</strong><small>Total uang masuk dari pembayaran lunas</small></article>
+          <article class="finance-card expense-card"><span class="finance-label">Pengeluaran</span><strong id="month-expense">Rp 0</strong><small>Total biaya operasional bulan ini</small></article>
+          <article class="finance-card profit-card"><span class="finance-label">Laba bersih</span><strong id="month-profit">Rp 0</strong><small>Pemasukan lunas dikurangi pengeluaran</small></article>
+          <article class="finance-card receivable-card"><span class="finance-label">Piutang</span><strong id="month-receivable">Rp 0</strong><small>Order belum dibayar · di luar pemasukan lunas</small></article>
         </div>
       </section>
-      <p class="finance-demo-note">Angka di atas adalah data contoh. Ringkasan belum terhubung dengan penyimpanan transaksi.</p>
+      <p class="finance-demo-note">Ringkasan dihitung dari transaksi pemasukan dan pengeluaran yang tersimpan di browser ini.</p>
     </section>
-    <section class="setrika-panel" id="input-pemasukan-setrika" aria-labelledby="setrika-title">
+    <section class="setrika-panel page-view" id="input-pemasukan-setrika" data-view="income" aria-labelledby="setrika-title">
       <header class="setrika-header"><div><div class="eyebrow">PEMASUKAN BARU</div><h2 id="setrika-title">Input Pemasukan (Order Setrika)</h2><p>Catat layanan setrika dan hitung total pembayaran secara otomatis.</p></div><span class="setrika-icon" aria-hidden="true">＋</span></header>
       <form class="setrika-form" id="setrika-form">
         <label class="form-field"><span>Tanggal</span><input name="transaction-date" type="date" required></label>
@@ -68,26 +69,31 @@
         <fieldset class="form-field"><legend>Metode bayar</legend><div class="payment-options"><label><input type="radio" name="setrika-method" value="Tunai" checked><span>Tunai</span></label><label><input type="radio" name="setrika-method" value="Transfer/QRIS"><span>Transfer/QRIS</span></label></div></fieldset>
         <div class="setrika-actions"><p class="form-message" id="setrika-message" role="status" aria-live="polite"></p><button class="submit-order" type="submit">Simpan pemasukan <span aria-hidden="true">→</span></button></div>
       </form>
-      <p class="setrika-demo-note">Tarif contoh: Rp 8.000/kg atau Rp 2.000/pakaian. Data transaksi belum terhubung ke server.</p>
+      <p class="setrika-demo-note">Tarif awal Rp 8.000/kg atau Rp 2.000/pakaian. Pemasukan lunas dan piutang akan tercatat pada ringkasan dashboard.</p>
     </section>
-    <section class="metrics" aria-label="Ringkasan pesanan hari ini">
-      <article class="metric">
-        <div class="metric-top"><span>Pesanan masuk</span><span class="metric-icon blue" aria-hidden="true">＋</span></div>
-        <strong>38</strong>
-        <small>Pesanan diterima hari ini</small>
-      </article>
-      <article class="metric">
-        <div class="metric-top"><span>Sedang diproses</span><span class="metric-icon orange" aria-hidden="true">◷</span></div>
-        <strong>12</strong>
-        <small>Pesanan dalam pengerjaan</small>
-      </article>
-      <article class="metric">
-        <div class="metric-top"><span>Siap diambil</span><span class="metric-icon purple" aria-hidden="true">✓</span></div>
-        <strong>14</strong>
-        <small>Menunggu diambil pelanggan</small>
-      </article>
+    <section class="setrika-panel page-view" id="pelanggan" data-view="customers" aria-labelledby="customers-title">
+      <header class="setrika-header"><div><div class="eyebrow">DATA PELANGGAN</div><h2 id="customers-title">Daftar Pelanggan</h2><p>Nama tersimpan otomatis saat pemasukan dicatat. Menghapus nama di sini tidak menghapus transaksi; transaksi tetap ada di Riwayat Transaksi.</p></div><span class="setrika-icon" aria-hidden="true">♙</span></header>
+      <div class="customer-list" id="customer-list" aria-live="polite"></div>
+      <section class="customer-detail" id="customer-detail" hidden aria-live="polite"></section>
     </section>
-    <footer class="summary-footer">Rapi Laundry <span>·</span> Ringkasan hari ini</footer>
+    <section class="setrika-panel page-view" id="riwayat-transaksi" data-view="history" aria-labelledby="history-title">
+      <header class="setrika-header"><div><div class="eyebrow">DATA TRANSAKSI</div><h2 id="history-title">Riwayat Transaksi</h2><p>Pemasukan dan pengeluaran ditampilkan di bagian terpisah.</p></div><span class="setrika-icon" aria-hidden="true">▤</span></header>
+      <section class="history-group" aria-labelledby="income-history-title"><div class="history-group-heading"><h3 id="income-history-title">Riwayat Pemasukan</h3><span class="history-group-badge income-badge">Masuk</span></div><div class="history-list" id="income-history-list" aria-live="polite"></div></section>
+      <section class="history-group" aria-labelledby="expense-history-title"><div class="history-group-heading"><h3 id="expense-history-title">Riwayat Pengeluaran</h3><span class="history-group-badge expense-badge">Keluar</span></div><div class="history-list" id="expense-history-list" aria-live="polite"></div></section>
+      <p class="setrika-demo-note">Menghapus transaksi akan langsung memperbarui ringkasan dashboard.</p>
+    </section>
+    <section class="setrika-panel expense-panel page-view" id="input-pengeluaran-operasional" data-view="expense" aria-labelledby="expense-title">
+      <header class="setrika-header"><div><div class="eyebrow">PENGELUARAN BARU</div><h2 id="expense-title">Pengeluaran Operasional</h2><p>Isi tanggal, kategori, nominal, dan catatan singkat.</p></div><span class="setrika-icon expense-icon" aria-hidden="true">−</span></header>
+      <form class="setrika-form" id="expense-form">
+        <label class="form-field"><span>Tanggal</span><input name="expense-date" type="date" required></label>
+        <label class="form-field"><span>Kategori</span><select name="category" required><option value="" disabled selected>Pilih kategori</option><option value="Pewangi">Pewangi</option><option value="Plastik">Plastik</option><option value="Listrik/Token">Listrik/Token</option><option value="Peralatan">Peralatan</option><option value="Lainnya">Lainnya</option></select></label>
+        <label class="form-field"><span>Nominal (Rp)</span><input name="amount" type="number" min="1" step="1" inputmode="numeric" placeholder="Masukkan nominal bebas" required></label>
+        <label class="form-field"><span>Catatan singkat <small>(opsional)</small></span><input name="notes" type="text" maxlength="120" placeholder="Contoh: beli pewangi 2 liter"></label>
+        <div class="setrika-actions"><p class="form-message" id="expense-message" role="status" aria-live="polite"></p><button class="submit-order expense-submit" type="submit">Simpan pengeluaran <span aria-hidden="true">→</span></button></div>
+      </form>
+      <p class="setrika-demo-note">Pengeluaran akan tercatat pada ringkasan dashboard dan mengurangi laba bersih.</p>
+    </section>
+    <footer class="summary-footer page-view" data-view="dashboard">Rapi Laundry <span>·</span> Ringkasan hari ini</footer>
       </main>
     </div>
   </div>

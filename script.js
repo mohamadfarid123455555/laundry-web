@@ -1,23 +1,309 @@
 const moneyFormatter = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
 
-function setFinanceSummary(period, income, expense, receivable) {
-  document.getElementById(`${period}-income`).textContent = moneyFormatter.format(income);
-  document.getElementById(`${period}-expense`).textContent = moneyFormatter.format(expense);
-  document.getElementById(`${period}-profit`).textContent = moneyFormatter.format(income - expense);
-  document.getElementById(`${period}-receivable`).textContent = moneyFormatter.format(receivable);
+const financeTransactionsKey = 'rapiLaundryFinanceTransactions';
+
+function readFinanceTransactions() {
+  try {
+    const transactions = JSON.parse(localStorage.getItem(financeTransactionsKey) || '[]');
+    return Array.isArray(transactions) ? transactions.filter((transaction) => transaction && typeof transaction === 'object') : [];
+  } catch {
+    return [];
+  }
 }
 
-const financeDate = new Date();
-const todayLabel = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).format(financeDate);
-const monthLabel = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(financeDate);
-const todayDateElement = document.getElementById('today-period-date');
-const monthDateElement = document.getElementById('month-period-date');
-if (todayDateElement && monthDateElement) {
-  todayDateElement.textContent = todayLabel;
-  monthDateElement.textContent = monthLabel;
-  // Nilai pemasukan, pengeluaran, dan piutang ini adalah data contoh hingga tersedia backend transaksi.
-  setFinanceSummary('today', 1425000, 350000, 275000);
-  setFinanceSummary('month', 18750000, 5200000, 1350000);
+function refreshFinanceSummary() {
+  const todayElement = document.getElementById('today-period-date');
+  const monthElement = document.getElementById('month-period-date');
+  if (!todayElement || !monthElement) return;
+
+  const now = new Date();
+  const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const month = today.slice(0, 7);
+  todayElement.textContent = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).format(now);
+  monthElement.textContent = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(now);
+
+  const totals = {
+    today: { income: 0, expense: 0, receivable: 0 },
+    month: { income: 0, expense: 0, receivable: 0 },
+  };
+  readFinanceTransactions().forEach((transaction) => {
+    const date = String(transaction.date || '');
+    const amount = Number(transaction.amount) || 0;
+    const periods = [];
+    if (date === today) periods.push('today');
+    if (date.startsWith(month)) periods.push('month');
+    periods.forEach((period) => {
+      if (transaction.type === 'expense') totals[period].expense += amount;
+      else if (transaction.status === 'Lunas') totals[period].income += amount;
+      else totals[period].receivable += amount;
+    });
+  });
+
+  ['today', 'month'].forEach((period) => {
+    document.getElementById(`${period}-income`).textContent = moneyFormatter.format(totals[period].income);
+    document.getElementById(`${period}-expense`).textContent = moneyFormatter.format(totals[period].expense);
+    document.getElementById(`${period}-profit`).textContent = moneyFormatter.format(totals[period].income - totals[period].expense);
+    document.getElementById(`${period}-receivable`).textContent = moneyFormatter.format(totals[period].receivable);
+  });
+}
+
+function readCustomerNames() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('rapiLaundrySetrikaCustomers') || '[]');
+    if (Array.isArray(saved)) return [...new Set(saved.filter((name) => typeof name === 'string').map((name) => name.trim()).filter(Boolean))];
+  } catch {
+    // Ignore malformed local data and show an empty customer list.
+  }
+  return [];
+}
+
+function renderCustomerDirectory() {
+  const list = document.getElementById('customer-list');
+  const detail = document.getElementById('customer-detail');
+  if (!list || !detail) return;
+  const names = readCustomerNames();
+  if (!names.length) {
+    list.replaceChildren();
+    detail.hidden = true;
+    list.hidden = false;
+    list.innerHTML = '<div class="history-empty">Belum ada pelanggan. Nama akan muncul setelah pemasukan disimpan.</div>';
+    return;
+  }
+
+  list.hidden = false;
+  detail.hidden = true;
+  list.replaceChildren(...names.map((name) => {
+    const item = document.createElement('article');
+    item.className = 'customer-item';
+    const openButton = document.createElement('button');
+    openButton.type = 'button';
+    openButton.className = 'customer-open';
+    openButton.dataset.customerName = name;
+    const avatar = document.createElement('span');
+    avatar.className = 'customer-avatar';
+    avatar.textContent = name.charAt(0).toLocaleUpperCase('id-ID');
+    const label = document.createElement('strong');
+    label.textContent = name;
+    const hint = document.createElement('small');
+    hint.textContent = 'Lihat riwayat transaksi →';
+    const copy = document.createElement('span');
+    copy.className = 'customer-item-copy';
+    copy.append(label, hint);
+    openButton.append(avatar, copy);
+    const deleteButton = document.createElement('button');
+    deleteButton.type = 'button';
+    deleteButton.className = 'customer-delete';
+    deleteButton.dataset.deleteCustomer = name;
+    deleteButton.textContent = 'Hapus';
+    deleteButton.setAttribute('aria-label', `Hapus pelanggan ${name}`);
+    item.append(openButton, deleteButton);
+    return item;
+  }));
+}
+
+function renderCustomerTransactions(customerName) {
+  const list = document.getElementById('customer-list');
+  const detail = document.getElementById('customer-detail');
+  if (!list || !detail) return;
+  const normalizedName = customerName.trim().toLocaleLowerCase('id-ID');
+  const transactions = readFinanceTransactions()
+    .filter((transaction) => transaction.type !== 'expense' && String(transaction.customer || '').trim().toLocaleLowerCase('id-ID') === normalizedName)
+    .sort((first, second) => String(second.date || '').localeCompare(String(first.date || '')));
+
+  list.hidden = true;
+  detail.hidden = false;
+  const header = document.createElement('div');
+  header.className = 'customer-detail-header';
+  const backButton = document.createElement('button');
+  backButton.type = 'button';
+  backButton.className = 'customer-back-button';
+  backButton.textContent = '← Kembali ke daftar pelanggan';
+  backButton.addEventListener('click', renderCustomerDirectory);
+  const title = document.createElement('h3');
+  title.textContent = customerName;
+  const subtitle = document.createElement('p');
+  subtitle.textContent = `${transactions.length} transaksi pemasukan`;
+  header.append(backButton, title, subtitle);
+  detail.replaceChildren(header);
+
+  if (!transactions.length) {
+    const empty = document.createElement('div');
+    empty.className = 'history-empty';
+    empty.textContent = 'Belum ada transaksi pemasukan untuk pelanggan ini.';
+    detail.append(empty);
+    return;
+  }
+
+  const total = transactions.reduce((sum, transaction) => sum + (Number(transaction.amount) || 0), 0);
+  const totalCard = document.createElement('div');
+  totalCard.className = 'customer-total';
+  totalCard.innerHTML = `<span>Total pemasukan</span><strong>${moneyFormatter.format(total)}</strong>`;
+  detail.append(totalCard);
+
+  const transactionList = document.createElement('div');
+  transactionList.className = 'history-list customer-transactions';
+  transactions.forEach((transaction) => {
+    const row = document.createElement('article');
+    row.className = 'history-item history-income';
+    const description = document.createElement('div');
+    description.className = 'history-details';
+    const service = document.createElement('strong');
+    service.textContent = `Order setrika · ${transaction.quantity ?? ''} ${transaction.unit || ''}`.trim();
+    const meta = document.createElement('small');
+    meta.textContent = [transaction.date, transaction.status || 'Belum Bayar', transaction.method].filter(Boolean).join(' · ');
+    description.append(service, meta);
+    const amount = document.createElement('strong');
+    amount.className = 'history-amount';
+    amount.textContent = `+${moneyFormatter.format(Number(transaction.amount) || 0)}`;
+    row.append(description, amount);
+    transactionList.append(row);
+  });
+  detail.append(transactionList);
+}
+
+const customerListElement = document.getElementById('customer-list');
+if (customerListElement) {
+  customerListElement.addEventListener('click', (event) => {
+    const deleteButton = event.target.closest('[data-delete-customer]');
+    if (deleteButton) {
+      const customerName = deleteButton.dataset.deleteCustomer;
+      if (!window.confirm(`Hapus ${customerName} dari daftar pelanggan? Riwayat transaksinya tetap disimpan.`)) return;
+      const normalizedName = customerName.trim().toLocaleLowerCase('id-ID');
+      const remainingNames = readCustomerNames().filter((name) => name.trim().toLocaleLowerCase('id-ID') !== normalizedName);
+      try {
+        localStorage.setItem('rapiLaundrySetrikaCustomers', JSON.stringify(remainingNames));
+        renderCustomerDirectory();
+      } catch {
+        window.alert('Pelanggan tidak dapat dihapus. Periksa penyimpanan browser.');
+      }
+      return;
+    }
+
+    const customerButton = event.target.closest('[data-customer-name]');
+    if (customerButton) renderCustomerTransactions(customerButton.dataset.customerName);
+  });
+}
+
+function renderTransactionHistory() {
+  const incomeHistoryList = document.getElementById('income-history-list');
+  const expenseHistoryList = document.getElementById('expense-history-list');
+  if (!incomeHistoryList || !expenseHistoryList) return;
+
+  const transactions = readFinanceTransactions()
+    .sort((first, second) => String(second.date || '').localeCompare(String(first.date || '')) || String(second.id || '').localeCompare(String(first.id || '')));
+  const incomeTransactions = transactions.filter((transaction) => transaction.type !== 'expense');
+  const expenseTransactions = transactions.filter((transaction) => transaction.type === 'expense');
+
+  function renderGroup(historyList, entries, isExpense) {
+    if (!entries.length) {
+      historyList.innerHTML = `<div class="history-empty">Belum ada data ${isExpense ? 'pengeluaran' : 'pemasukan'}.</div>`;
+      return;
+    }
+
+    historyList.replaceChildren(...entries.map((transaction) => {
+    const item = document.createElement('article');
+    item.className = `history-item ${isExpense ? 'history-expense' : 'history-income'}`;
+
+    const details = document.createElement('div');
+    details.className = 'history-details';
+    const heading = document.createElement('strong');
+    heading.textContent = isExpense ? transaction.category || 'Pengeluaran' : transaction.customer || 'Pemasukan';
+    const description = document.createElement('small');
+    const descriptionParts = [transaction.date || 'Tanggal tidak diketahui'];
+    if (isExpense) {
+      if (transaction.notes) descriptionParts.push(transaction.notes);
+    } else {
+      descriptionParts.push(`${transaction.quantity ?? ''} ${transaction.unit || ''}`.trim());
+      descriptionParts.push(transaction.status || 'Belum Bayar');
+      if (transaction.method) descriptionParts.push(transaction.method);
+    }
+    description.textContent = descriptionParts.filter(Boolean).join(' · ');
+    details.append(heading, description);
+
+    const amount = document.createElement('strong');
+    amount.className = 'history-amount';
+    amount.textContent = `${isExpense ? '−' : '+'}${moneyFormatter.format(Number(transaction.amount) || 0)}`;
+
+    const removeButton = document.createElement('button');
+    removeButton.type = 'button';
+    removeButton.className = 'history-delete';
+    removeButton.dataset.deleteTransaction = String(transaction.id || '');
+    removeButton.textContent = 'Hapus';
+    removeButton.setAttribute('aria-label', `Hapus transaksi ${heading.textContent}`);
+
+      item.append(details, amount, removeButton);
+      return item;
+    }));
+  }
+
+  renderGroup(incomeHistoryList, incomeTransactions, false);
+  renderGroup(expenseHistoryList, expenseTransactions, true);
+}
+
+const historyListElement = document.getElementById('riwayat-transaksi');
+if (historyListElement) {
+  historyListElement.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-delete-transaction]');
+    if (!button) return;
+    const transactionId = button.dataset.deleteTransaction;
+    if (!window.confirm('Hapus transaksi ini? Perubahan akan langsung memengaruhi ringkasan dashboard.')) return;
+
+    try {
+      const remaining = readFinanceTransactions().filter((transaction) => String(transaction.id) !== transactionId);
+      localStorage.setItem(financeTransactionsKey, JSON.stringify(remaining));
+      renderTransactionHistory();
+      refreshFinanceSummary();
+    } catch {
+      window.alert('Transaksi tidak dapat dihapus. Periksa penyimpanan browser.');
+    }
+  });
+}
+
+function refreshDashboardData() {
+  refreshFinanceSummary();
+  renderTransactionHistory();
+}
+
+refreshDashboardData();
+window.addEventListener('storage', (event) => {
+  if (event.key === financeTransactionsKey) refreshDashboardData();
+});
+
+const expenseForm = document.getElementById('expense-form');
+if (expenseForm) {
+  const expenseDate = expenseForm.elements['expense-date'];
+  const expenseMessage = document.getElementById('expense-message');
+  const now = new Date();
+  const todayLocal = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  expenseDate.value = todayLocal;
+
+  expenseForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!expenseForm.reportValidity()) return;
+    const amount = Number(expenseForm.elements.amount.value);
+    const entry = {
+      id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      type: 'expense',
+      date: expenseDate.value,
+      category: expenseForm.elements.category.value,
+      amount,
+      notes: expenseForm.elements.notes.value.trim(),
+    };
+
+    try {
+      const transactions = readFinanceTransactions();
+      transactions.push(entry);
+      localStorage.setItem(financeTransactionsKey, JSON.stringify(transactions));
+    } catch {
+      expenseMessage.textContent = 'Data tidak dapat disimpan. Pastikan penyimpanan browser tersedia.';
+      return;
+    }
+
+    expenseMessage.textContent = `Pengeluaran ${moneyFormatter.format(amount)} (${entry.category}) berhasil disimpan.`;
+    expenseForm.reset();
+    expenseDate.value = todayLocal;
+    refreshFinanceSummary();
+  });
 }
 
 const setrikaForm = document.getElementById('setrika-form');
@@ -34,14 +320,7 @@ if (setrikaForm) {
   const dateNow = new Date();
   const localDate = new Date(dateNow.getTime() - dateNow.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const formatRupiah = (value) => `Rp ${Math.round(value).toLocaleString('id-ID')}`;
-  let customerNames = [];
-
-  try {
-    const savedNames = JSON.parse(localStorage.getItem(customerStorageKey) || '[]');
-    if (Array.isArray(savedNames)) customerNames = savedNames.filter((name) => typeof name === 'string');
-  } catch {
-    customerNames = [];
-  }
+  let customerNames = readCustomerNames();
 
   function renderCustomerHistory() {
     customerHistory.replaceChildren(...customerNames.map((name) => {
@@ -97,15 +376,34 @@ if (setrikaForm) {
     const method = setrikaForm.elements['setrika-method'].value;
     const unit = setrikaForm.elements['setrika-unit'].value === 'kg' ? 'kg' : 'pakaian';
 
-    customerNames = [customerName, ...customerNames.filter((name) => name.toLocaleLowerCase('id-ID') !== customerName.toLocaleLowerCase('id-ID'))].slice(0, 20);
+    const transaction = {
+      id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      type: 'income',
+      date: transactionDateInput.value,
+      customer: customerName,
+      quantity: Number(quantityInput.value),
+      unit,
+      unitPrice: Number(unitPriceInput.value),
+      amount: total,
+      status,
+      method,
+    };
     try {
+      const transactions = readFinanceTransactions();
+      transactions.push(transaction);
+      localStorage.setItem(financeTransactionsKey, JSON.stringify(transactions));
+      const normalizedName = customerName.trim();
+      customerNames = [normalizedName, ...customerNames.filter((name) => name.toLocaleLowerCase('id-ID') !== normalizedName.toLocaleLowerCase('id-ID'))];
       localStorage.setItem(customerStorageKey, JSON.stringify(customerNames));
       renderCustomerHistory();
+      renderCustomerDirectory();
     } catch {
-      // Form tetap bisa digunakan jika penyimpanan browser dinonaktifkan.
+      messageElement.textContent = 'Data pemasukan tidak dapat disimpan. Periksa penyimpanan browser.';
+      return;
     }
 
-    messageElement.textContent = `Input ${formatRupiah(total)} untuk ${customerName} (${quantityInput.value} ${unit}, ${status}, ${method}) berhasil diproses di halaman ini. Data transaksi belum tersimpan ke server.`;
+    messageElement.textContent = `Pemasukan ${formatRupiah(total)} untuk ${customerName} (${status}, ${method}) berhasil disimpan.`;
+    refreshFinanceSummary();
     setrikaForm.reset();
     transactionDateInput.value = localDate;
     quantityInput.value = '';
@@ -120,70 +418,62 @@ const sidebarToggle = document.getElementById('sidebar-toggle');
 const sidebarScrim = document.getElementById('sidebar-scrim');
 
 function closeDashboardSidebar() {
-  dashboardSidebar.classList.remove('open');
-  sidebarScrim.classList.remove('open');
+  if (dashboardSidebar) dashboardSidebar.classList.remove('open');
+  if (sidebarScrim) sidebarScrim.classList.remove('open');
   document.body.classList.remove('drawer-open');
 }
 
-sidebarToggle.addEventListener('click', () => {
-  dashboardSidebar.classList.add('open');
-  sidebarScrim.classList.add('open');
-  document.body.classList.add('drawer-open');
-});
-sidebarScrim.addEventListener('click', closeDashboardSidebar);
-document.querySelectorAll('.dashboard-nav-item').forEach((item) => {
-  item.addEventListener('click', () => {
-    document.querySelectorAll('.dashboard-nav-item').forEach((link) => {
-      link.classList.remove('active');
-      link.removeAttribute('aria-current');
-    });
-    item.classList.add('active');
-    item.setAttribute('aria-current', 'page');
-    closeDashboardSidebar();
+function showAppView(viewName) {
+  const validViews = ['dashboard', 'income', 'expense', 'history', 'customers'];
+  const view = validViews.includes(viewName) ? viewName : 'dashboard';
+  document.querySelectorAll('.page-view').forEach((section) => {
+    section.hidden = section.dataset.view !== view;
+  });
+  document.querySelectorAll('[data-view-link]').forEach((link) => {
+    const active = link.dataset.viewLink === view;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  document.body.dataset.currentView = view;
+  const mobileTitle = document.querySelector('.mobile-dashboard-bar > strong');
+  if (mobileTitle) mobileTitle.textContent = view === 'income' ? 'Input Pemasukan' : view === 'expense' ? 'Input Pengeluaran' : view === 'history' ? 'Riwayat Transaksi' : view === 'customers' ? 'Pelanggan' : 'Dashboard';
+  closeDashboardSidebar();
+  if (view === 'history') renderTransactionHistory();
+  if (view === 'customers') renderCustomerDirectory();
+  window.scrollTo(0, 0);
+}
+
+function syncAppViewFromHash() {
+  const hash = window.location.hash.slice(1);
+  const view = hash === 'input-pemasukan-setrika' ? 'income' : hash === 'input-pengeluaran-operasional' ? 'expense' : hash === 'riwayat-transaksi' ? 'history' : hash === 'pelanggan' ? 'customers' : 'dashboard';
+  showAppView(view);
+}
+
+if (sidebarToggle && dashboardSidebar && sidebarScrim) {
+  sidebarToggle.addEventListener('click', () => {
+    dashboardSidebar.classList.add('open');
+    sidebarScrim.classList.add('open');
+    document.body.classList.add('drawer-open');
+  });
+  sidebarScrim.addEventListener('click', closeDashboardSidebar);
+}
+
+document.querySelectorAll('[data-view-link]').forEach((link) => {
+  link.addEventListener('click', (event) => {
+    event.preventDefault();
+    const target = link.getAttribute('href');
+    if (window.location.hash !== target) window.location.hash = target;
+    else showAppView(link.dataset.viewLink);
   });
 });
+window.addEventListener('hashchange', syncAppViewFromHash);
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') closeDashboardSidebar();
 });
 window.addEventListener('resize', () => {
   if (window.innerWidth > 760) closeDashboardSidebar();
 });
+syncAppViewFromHash();
 
-const sidebar = document.getElementById('sidebar');
-const rightPanel = document.getElementById('right-panel');
-const scrim = document.getElementById('scrim');
-const menuToggle = document.getElementById('menu-toggle');
-const activityToggle = document.getElementById('activity-toggle');
-
-function closeDrawers() {
-  sidebar.classList.remove('open');
-  rightPanel.classList.remove('open');
-  scrim.classList.remove('show');
-  document.body.classList.remove('drawer-open');
-}
-
-function openDrawer(drawer) {
-  closeDrawers();
-  drawer.classList.add('open');
-  scrim.classList.add('show');
-  document.body.classList.add('drawer-open');
-}
-
-menuToggle.addEventListener('click', () => openDrawer(sidebar));
-activityToggle.addEventListener('click', () => openDrawer(rightPanel));
-scrim.addEventListener('click', closeDrawers);
-document.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', closeDrawers));
-document.querySelectorAll('.nav-item').forEach((link) => {
-  link.addEventListener('click', () => {
-    document.querySelectorAll('.nav-item').forEach((item) => item.classList.remove('active'));
-    link.classList.add('active');
-    closeDrawers();
-  });
-});
-window.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') closeDrawers();
-});
-window.addEventListener('resize', () => {
-  if (window.innerWidth > 760) closeDrawers();
-});
 

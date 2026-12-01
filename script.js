@@ -193,12 +193,15 @@ function renderMonthlyHistory() {
   const detail = document.getElementById('monthly-selected-day');
   if (!monthSelect || !calendar || !detail) return;
 
+  const yearSelect = document.getElementById('monthly-year-select');
+  if (!yearSelect) return;
+  const year = Number(yearSelect.value);
   const month = Number(monthSelect.value);
-  const daysInMonth = new Date(2026, month, 0).getDate();
+  const daysInMonth = new Date(year, month, 0).getDate();
   if (selectedMonthlyDay > daysInMonth) selectedMonthlyDay = daysInMonth;
   const transactions = readFinanceTransactions().filter((transaction) => {
     const parts = String(transaction.date || '').split('-').map(Number);
-    return parts[0] === 2026 && parts[1] === month;
+    return parts[0] === year && parts[1] === month;
   });
   const daysWithTransactions = new Set(transactions.map((transaction) => Number(String(transaction.date).split('-')[2])));
 
@@ -208,7 +211,7 @@ function renderMonthlyHistory() {
     button.type = 'button';
     button.className = `monthly-day-button${day === selectedMonthlyDay ? ' selected' : ''}${daysWithTransactions.has(day) ? ' has-transactions' : ''}`;
     button.textContent = String(day);
-    button.setAttribute('aria-label', `${day} ${monthlyMonthNames[month - 1]} 2026${daysWithTransactions.has(day) ? ', ada transaksi' : ''}`);
+    button.setAttribute('aria-label', `${day} ${monthlyMonthNames[month - 1]} ${year}${daysWithTransactions.has(day) ? ', ada transaksi' : ''}`);
     button.setAttribute('aria-pressed', String(day === selectedMonthlyDay));
     button.addEventListener('click', () => {
       selectedMonthlyDay = day;
@@ -217,7 +220,7 @@ function renderMonthlyHistory() {
     return button;
   }));
 
-  const dateString = `2026-${String(month).padStart(2, '0')}-${String(selectedMonthlyDay).padStart(2, '0')}`;
+  const dateString = `${year}-${String(month).padStart(2, '0')}-${String(selectedMonthlyDay).padStart(2, '0')}`;
   const dayTransactions = transactions.filter((transaction) => transaction.date === dateString);
   const incomeTransactions = dayTransactions.filter((transaction) => transaction.type !== 'expense');
   const expenseTransactions = dayTransactions.filter((transaction) => transaction.type === 'expense');
@@ -227,7 +230,7 @@ function renderMonthlyHistory() {
   const heading = document.createElement('header');
   heading.className = 'monthly-day-detail-heading';
   const title = document.createElement('h3');
-  title.textContent = `${selectedMonthlyDay} ${monthlyMonthNames[month - 1]} 2026`;
+  title.textContent = `${selectedMonthlyDay} ${monthlyMonthNames[month - 1]} ${year}`;
   const subtitle = document.createElement('p');
   subtitle.textContent = dayTransactions.length ? `${dayTransactions.length} transaksi pada tanggal ini` : 'Belum ada data transaksi pada tanggal ini.';
   heading.append(title, subtitle);
@@ -286,9 +289,12 @@ function renderMonthlyHistory() {
   appendTransactionGroup('Riwayat Pengeluaran', expenseTransactions, expenseTotal, true);
 }
 
+const monthlyYearSelect = document.getElementById('monthly-year-select');
 const monthlyMonthSelect = document.getElementById('monthly-month-select');
-if (monthlyMonthSelect) {
+if (monthlyYearSelect && monthlyMonthSelect) {
+  monthlyYearSelect.value = '2026';
   monthlyMonthSelect.value = '12';
+  monthlyYearSelect.addEventListener('change', renderMonthlyHistory);
   monthlyMonthSelect.addEventListener('change', () => {
     selectedMonthlyDay = 1;
     renderMonthlyHistory();

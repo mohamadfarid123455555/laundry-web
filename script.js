@@ -232,6 +232,94 @@ if (customerListElement) {
 const monthlyMonthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 let selectedMonthlyDay = 2;
 
+function renderReceivables() {
+  const list = document.getElementById('receivables-list');
+  const totalElement = document.getElementById('receivables-total');
+  const searchInput = document.getElementById('receivables-search');
+  if (!list || !totalElement || !searchInput) return;
+
+  const unpaid = readFinanceTransactions()
+    .filter((transaction) => transaction.type !== 'expense' && transaction.status === 'Belum Bayar')
+    .sort((first, second) => String(second.date || '').localeCompare(String(first.date || '')) || String(second.createdAt || '').localeCompare(String(first.createdAt || '')));
+  const total = unpaid.reduce((sum, transaction) => sum + (Number(transaction.amount) || 0), 0);
+  totalElement.textContent = moneyFormatter.format(total);
+
+  const query = searchInput.value.trim().toLocaleLowerCase('id-ID');
+  const filtered = unpaid.filter((transaction) => String(transaction.customer || '').toLocaleLowerCase('id-ID').includes(query));
+  if (!filtered.length) {
+    list.innerHTML = `<div class="history-empty">${unpaid.length ? 'Tidak ada piutang yang cocok dengan pencarian.' : 'Semua transaksi sudah lunas, belum ada piutang.'}</div>`;
+    return;
+  }
+
+  list.replaceChildren(...filtered.map((transaction) => {
+    const card = document.createElement('article');
+    card.className = 'receivable-item';
+    const details = document.createElement('div');
+    details.className = 'receivable-item-details';
+    const customer = document.createElement('strong');
+    customer.className = 'receivable-customer';
+    customer.textContent = transaction.customer || 'Pelanggan';
+    const orderInfo = document.createElement('small');
+    orderInfo.textContent = `${transaction.date || 'Tanggal tidak diketahui'} · ${transaction.quantity ?? ''} ${transaction.unit || ''}`.trim();
+    const amount = document.createElement('strong');
+    amount.className = 'receivable-item-amount';
+    amount.textContent = moneyFormatter.format(Number(transaction.amount) || 0);
+    details.append(customer, orderInfo, amount);
+
+    const actions = document.createElement('div');
+    actions.className = 'receivable-actions';
+    const methodSelect = document.createElement('select');
+    methodSelect.className = 'receivable-method';
+    methodSelect.setAttribute('aria-label', `Metode pembayaran ${customer.textContent}`);
+    methodSelect.innerHTML = '<option value="">Pilih metode pembayaran</option><option value="Tunai">Tunai</option><option value="Transfer/QRIS">Transfer/QRIS</option>';
+    const settleButton = document.createElement('button');
+    settleButton.type = 'button';
+    settleButton.className = 'settle-receivable-button';
+    settleButton.dataset.settleReceivable = String(transaction.id || '');
+    settleButton.textContent = 'Tandai Lunas';
+    actions.append(methodSelect, settleButton);
+    card.append(details, actions);
+    return card;
+  }));
+}
+
+const receivablesSearchInput = document.getElementById('receivables-search');
+if (receivablesSearchInput) receivablesSearchInput.addEventListener('input', renderReceivables);
+const receivablesListElement = document.getElementById('receivables-list');
+if (receivablesListElement) {
+  receivablesListElement.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-settle-receivable]');
+    if (!button) return;
+    const transactionId = button.dataset.settleReceivable;
+    const card = button.closest('.receivable-item');
+    const method = card.querySelector('.receivable-method').value;
+    if (!method) {
+      window.alert('Pilih metode pembayaran terlebih dahulu.');
+      card.querySelector('.receivable-method').focus();
+      return;
+    }
+    const transaction = readFinanceTransactions().find((item) => String(item.id) === transactionId && item.type !== 'expense' && item.status === 'Belum Bayar');
+    if (!transaction) {
+      refreshDashboardData();
+      return;
+    }
+    if (!window.confirm(`Tandai tagihan ${transaction.customer || 'pelanggan'} sebesar ${moneyFormatter.format(Number(transaction.amount) || 0)} sebagai lunas melalui ${method}?`)) return;
+
+    try {
+      const transactions = readFinanceTransactions();
+      const target = transactions.find((item) => String(item.id) === transactionId);
+      if (!target || target.status !== 'Belum Bayar') return;
+      target.status = 'Lunas';
+      target.method = method;
+      target.paidAt = new Date().toISOString();
+      localStorage.setItem(financeTransactionsKey, JSON.stringify(transactions));
+      refreshDashboardData();
+    } catch {
+      window.alert('Status piutang tidak dapat diperbarui. Periksa penyimpanan browser.');
+    }
+  });
+}
+
 function renderMonthlyHistory() {
   const monthSelect = document.getElementById('monthly-month-select');
   const calendar = document.getElementById('monthly-calendar');
@@ -444,6 +532,7 @@ function refreshDashboardData() {
   refreshFinanceSummary();
   renderTransactionHistory();
   renderMonthlyHistory();
+  renderReceivables();
 }
 
 let dailyHistoryRefreshTimer;
@@ -713,7 +802,7 @@ function closeDashboardSidebar() {
 }
 
 function showAppView(viewName) {
-  const validViews = ['dashboard', 'income', 'expense', 'history', 'monthly', 'customers'];
+  const validViews = ['dashboard', 'income', 'expense', 'history', 'monthly', 'receivables', 'customers'];
   const view = validViews.includes(viewName) ? viewName : 'dashboard';
   document.querySelectorAll('.page-view').forEach((section) => {
     section.hidden = section.dataset.view !== view;
@@ -726,7 +815,7 @@ function showAppView(viewName) {
   });
   document.body.dataset.currentView = view;
   const mobileTitle = document.querySelector('.mobile-dashboard-bar > strong');
-  if (mobileTitle) mobileTitle.textContent = view === 'income' ? 'Input Pemasukan' : view === 'expense' ? 'Input Pengeluaran' : view === 'history' ? 'Riwayat Transaksi' : view === 'monthly' ? 'Riwayat Bulanan' : view === 'customers' ? 'Pelanggan' : 'Dashboard';
+  if (mobileTitle) mobileTitle.textContent = view === 'income' ? 'Input Pemasukan' : view === 'expense' ? 'Input Pengeluaran' : view === 'history' ? 'Riwayat Transaksi' : view === 'monthly' ? 'Riwayat Bulanan' : view === 'receivables' ? 'Piutang' : view === 'customers' ? 'Pelanggan' : 'Dashboard';
   closeDashboardSidebar();
   if (view === 'monthly') {
     const monthSelect = document.getElementById('monthly-month-select');
@@ -737,6 +826,7 @@ function showAppView(viewName) {
     }
     renderMonthlyHistory();
   }
+  if (view === 'receivables') renderReceivables();
   if (view === 'history') renderTransactionHistory();
   if (view === 'customers') renderCustomerDirectory();
   window.scrollTo(0, 0);
@@ -744,7 +834,7 @@ function showAppView(viewName) {
 
 function syncAppViewFromHash() {
   const hash = window.location.hash.slice(1);
-  const view = hash === 'input-pemasukan-setrika' ? 'income' : hash === 'input-pengeluaran-operasional' ? 'expense' : hash === 'riwayat-transaksi' ? 'history' : hash === 'riwayat-transaksi-bulanan' ? 'monthly' : hash === 'pelanggan' ? 'customers' : 'dashboard';
+  const view = hash === 'input-pemasukan-setrika' ? 'income' : hash === 'input-pengeluaran-operasional' ? 'expense' : hash === 'riwayat-transaksi' ? 'history' : hash === 'riwayat-transaksi-bulanan' ? 'monthly' : hash === 'piutang' ? 'receivables' : hash === 'pelanggan' ? 'customers' : 'dashboard';
   showAppView(view);
 }
 

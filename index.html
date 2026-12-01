@@ -18,6 +18,7 @@
         <a class="dashboard-nav-item" href="#input-pengeluaran-operasional" data-view-link="expense"><span>−</span>Input Pengeluaran (Operasional)</a>
         <a class="dashboard-nav-item" href="#riwayat-transaksi" data-view-link="history"><span>▤</span>Riwayat Transaksi</a>
         <a class="dashboard-nav-item" href="#riwayat-transaksi-bulanan" data-view-link="monthly"><span>▦</span>Riwayat Transaksi Bulanan</a>
+        <a class="dashboard-nav-item" href="#piutang" data-view-link="receivables"><span>Rp</span>Piutang</a>
         <a class="dashboard-nav-item" href="#pelanggan" data-view-link="customers"><span>♙</span>Pelanggan</a>
         <a class="dashboard-nav-item" href="#layanan"><span>◇</span>Layanan & Tarif</a>
         <a class="dashboard-nav-item" href="#laporan"><span>▥</span>Laporan</a>
@@ -82,6 +83,13 @@
       <section class="history-group" aria-labelledby="income-history-title"><div class="history-group-heading"><h3 id="income-history-title">Riwayat Pemasukan</h3><span class="history-group-badge income-badge" id="daily-income-total">Rp 0</span></div><div class="history-list" id="income-history-list" aria-live="polite"></div></section>
       <section class="history-group" aria-labelledby="expense-history-title"><div class="history-group-heading"><h3 id="expense-history-title">Riwayat Pengeluaran</h3><span class="history-group-badge expense-badge" id="daily-expense-total">Rp 0</span></div><div class="history-list" id="expense-history-list" aria-live="polite"></div></section>
       <p class="setrika-demo-note">Menghapus transaksi akan langsung memperbarui ringkasan dashboard.</p>
+    </section>
+    <section class="setrika-panel page-view" id="piutang" data-view="receivables" aria-labelledby="receivables-title">
+      <header class="setrika-header"><div><div class="eyebrow">TAGIHAN PELANGGAN</div><h2 id="receivables-title">Piutang Belum Lunas</h2><p>Daftar pemasukan yang belum dibayar dari seluruh tanggal.</p></div><span class="setrika-icon" aria-hidden="true">Rp</span></header>
+      <div class="receivables-summary"><span>Total Seluruh Piutang Belum Lunas</span><strong id="receivables-total">Rp 0</strong></div>
+      <label class="receivables-search-label" for="receivables-search">Cari nama pelanggan</label>
+      <input class="receivables-search" id="receivables-search" type="search" placeholder="Ketik nama pelanggan..." autocomplete="off">
+      <div class="receivables-list" id="receivables-list" aria-live="polite"></div>
     </section>
     <section class="setrika-panel page-view" id="riwayat-transaksi-bulanan" data-view="monthly" aria-labelledby="monthly-history-title">
       <header class="setrika-header"><div><div class="eyebrow">ARSIP TRANSAKSI</div><h2 id="monthly-history-title">Riwayat Transaksi Bulanan</h2><p>Pilih tahun, bulan, dan tanggal untuk melihat pemasukan serta pengeluaran.</p></div><span class="setrika-icon" aria-hidden="true">▦</span></header>

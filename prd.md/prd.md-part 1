@@ -1,0 +1,206 @@
+# PRD — Rapi Laundry (Bagian 1)
+
+**Lokasi:** `D:\laundry-web\prd.md\prd.md-part 1`  
+**Dasar dokumentasi:** Implementasi aktual `index.html`, `script.js`, dan `style.css`.
+
+## 1. Ringkasan Produk dan Tujuan
+
+Rapi Laundry adalah aplikasi web satu halaman untuk mencatat pemasukan order setrika, pengeluaran operasional, piutang pelanggan, dan melihat ringkasan serta riwayat keuangan. Aplikasi dibuka melalui `index.html`. Tampilan berpindah melalui hash URL, misalnya `#dashboard`, `#piutang` atau `#riwayat-transaksi-bulanan`, tanpa membuka dokumen HTML lain.
+
+Transaksi disimpan di `localStorage` browser dengan kunci `rapiLaundryFinanceTransactions`; nama pelanggan disimpan terpisah dengan kunci `rapiLaundrySetrikaCustomers`. Tidak ada backend atau database server. Data berlaku pada browser/profil dan perangkat yang menyimpannya; data tidak otomatis tersinkron ke perangkat lain dan dapat hilang bila data situs/browser dibersihkan. Menghapus nama pelanggan tidak menghapus transaksi lama.
+
+JavaScript membaca hash, menampilkan tampilan `data-view` yang sesuai, menandai menu aktif, dan mendukung navigasi sidebar pada perangkat mobile. Komponen utama dan gaya visual berada pada `index.html` dan `style.css`, sedangkan perhitungan serta interaksi berada pada `script.js`.
+
+## 2. Struktur Menu Sidebar
+
+1. **Dashboard (`#dashboard`)** — Ringkasan pemasukan lunas, pengeluaran dan laba hari ini; saldo kas dan piutang lintas hari; sampai lima transaksi terbaru hari ini.
+2. **Input Pemasukan (Order Setrika)** — Form order setrika dengan berat/jumlah, tarif satuan, total, status pembayaran, metode, serta pilihan nama pelanggan.
+3. **Input Pengeluaran (Operasional)** — Form tanggal, kategori, nominal, dan catatan pengeluaran.
+4. **Riwayat Transaksi (`#riwayat-transaksi`)** — Pemasukan dan pengeluaran pada tanggal lokal hari ini, dipisah dalam kelompok. Transaksi dapat dihapus.
+5. **Riwayat Transaksi Bulanan (`#riwayat-transaksi-bulanan`)** — Arsip dengan pilihan tahun yang tersedia (2026 dan 2027), bulan Januari–Desember, kalender tanggal dan detail transaksi untuk tanggal terpilih. Default: 2 Desember 2026.
+6. **Piutang (`#piutang`)** — Semua pemasukan berstatus `Belum Bayar` lintas tanggal, total nominal, pencarian nama, serta pilihan metode dan tindakan untuk menandai lunas.
+7. **Pelanggan (`#pelanggan`)** — Daftar nama yang tersimpan dari input pemasukan. Memilih nama membuka transaksi dan total nominal pelanggan. Menghapus pelanggan menghapus nama dari direktori/saran saja, bukan transaksi.
+8. **Layanan & Tarif (`#layanan`)** — Tautan tersedia, tetapi belum ada tampilan atau fungsi khusus pengelolaan tarif di implementasi saat ini. Tarif awal form pemasukan masih berupa nilai contoh.
+9. **Laporan (`#laporan`)** — Tautan ada di sidebar; belum ada tampilan atau logika laporan khusus yang diimplementasikan.
+10. **Pengaturan (`#pengaturan`)** — Tautan ada di sidebar; belum ada tampilan atau logika pengaturan khusus yang diimplementasikan.
+
+Menu Layanan & Tarif, Laporan, dan Pengaturan perlu dipandang sebagai placeholder: hash yang tidak dikenali oleh router saat ini jatuh kembali ke Dashboard.
+
+## 3. Logika Keuangan Inti
+
+### 3.1 Tanggal lokal
+Tanggal hari ini dibuat berdasarkan komponen tanggal lokal perangkat dan direpresentasikan sebagai `YYYY-MM-DD`.
+
+### 3.2 Hari Ini
+Dashboard membatasi metrik harian pada transaksi yang tanggalnya sama dengan tanggal lokal hari ini:
+- **Pemasukan lunas hari ini:** jumlah nominal pemasukan tanggal hari ini dengan status `Lunas`.
+- **Pengeluaran hari ini:** jumlah nominal transaksi pengeluaran tanggal hari ini.
+- **Selisih/Laba hari ini:** pemasukan lunas hari ini − pengeluaran hari ini.
+- Riwayat harian memisahkan pemasukan dan pengeluaran; total pemasukan hanya menjumlahkan transaksi lunas.
+- **Transaksi Terakhir** menampilkan paling banyak lima pemasukan/pengeluaran hari ini.
+
+Riwayat diperbarui sesudah simpan/hapus, saat halaman kembali aktif, serta oleh timer sekitar pergantian tengah malam lokal.
+
+### 3.3 Saldo Kas
+`Saldo Kas = total seluruh pemasukan berstatus Lunas − total seluruh pengeluaran`.
+
+Perhitungan mencakup semua tanggal transaksi. Piutang `Belum Bayar` tidak dimasukkan sebelum pelunasan. Pemasukan lunas baru menambah saldo, pengeluaran menguranginya, dan pelunasan atau penghapusan menyebabkan hitung ulang.
+
+### 3.4 Piutang Belum Lunas
+`Total Piutang = jumlah nominal seluruh pemasukan dengan status Belum Bayar`.
+
+Piutang dihitung lintas hari; pergantian tanggal tidak mengubahnya. Piutang bertambah saat pemasukan belum dibayar dicatat dan berkurang saat status transaksi yang sama diubah menjadi `Lunas` atau transaksi dihapus. Pengeluaran tidak termasuk piutang pelanggan.
+
+## 4. Alur dan Logika Fitur
+
+### 4.1 Input Pemasukan
+Form memuat tanggal, pelanggan, pilihan berat (kg) atau jumlah pakaian, harga satuan yang bisa diedit, total otomatis, status `Lunas`/`Belum Bayar`, dan metode `Tunai`/`Transfer/QRIS`.
+
+- Total dihitung sebagai jumlah × harga satuan.
+- Tanggal awal mengikuti tanggal lokal, tetapi dapat diubah.
+- Tarif awal nilai contoh Rp8.000/kg atau Rp2.000/pakaian; belum dibaca dari menu Layanan & Tarif.
+- Picker nama membaca daftar pelanggan tersimpan, menyaring saran saat diketik, dan mendukung klik/tombol panah serta keyboard. Nama baru tetap dapat diketik.
+- Setelah penyimpanan berhasil, nama baru ditambahkan ke daftar pelanggan tanpa duplikasi karena perbedaan kapitalisasi.
+- Data pemasukan mencakup ID, jenis, tanggal, waktu pencatatan, nama pelanggan, jumlah/unit, harga satuan, nominal, status, dan metode. Validasi form browser digunakan untuk input wajib.
+
+### 4.2 Input Pengeluaran
+Form berisi tanggal, kategori cepat (Pewangi, Plastik, Listrik/Token, Peralatan, Lainnya), nominal positif, dan catatan opsional. Data bertipe pengeluaran masuk ke penyimpanan transaksi bersama dan mengurangi saldo kas.
+
+
+﻿# PRD — Rapi Laundry (Bagian 1)
+
+**Lokasi:** `D:\laundry-web\prd.md\prd.md-part 1`  
+**Dasar dokumentasi:** Implementasi aktual `index.html`, `script.js`, dan `style.css`.
+
+## 1. Ringkasan Produk dan Tujuan
+
+Rapi Laundry adalah aplikasi web satu halaman untuk mencatat pemasukan order setrika, pengeluaran operasional, piutang pelanggan, dan melihat ringkasan serta riwayat keuangan. Aplikasi dibuka melalui `index.html`. Tampilan berpindah melalui hash URL, misalnya `#dashboard`, `#piutang` atau `#riwayat-transaksi-bulanan`, tanpa membuka dokumen HTML lain.
+
+Transaksi disimpan di `localStorage` browser dengan kunci `rapiLaundryFinanceTransactions`; nama pelanggan disimpan terpisah dengan kunci `rapiLaundrySetrikaCustomers`. Tidak ada backend atau database server. Data berlaku pada browser/profil dan perangkat yang menyimpannya; data tidak otomatis tersinkron ke perangkat lain dan dapat hilang bila data situs/browser dibersihkan. Menghapus nama pelanggan tidak menghapus transaksi lama.
+
+JavaScript membaca hash, menampilkan tampilan `data-view` yang sesuai, menandai menu aktif, dan mendukung navigasi sidebar pada perangkat mobile. Komponen utama dan gaya visual berada pada `index.html` dan `style.css`, sedangkan perhitungan serta interaksi berada pada `script.js`.
+
+## 2. Struktur Menu Sidebar
+
+1. **Dashboard (`#dashboard`)** — Ringkasan pemasukan lunas, pengeluaran dan laba hari ini; saldo kas dan piutang lintas hari; sampai lima transaksi terbaru hari ini.
+2. **Input Pemasukan (Order Setrika) (`#input-pemasukan-setrika`)** — Form order setrika dengan berat/jumlah, tarif satuan, total, status pembayaran, metode, serta pilihan nama pelanggan.
+3. **Input Pengeluaran (Operasional) (`#input-pengeluaran-operasional`)** — Form tanggal, kategori, nominal, dan catatan pengeluaran.
+4. **Riwayat Transaksi (`#riwayat-transaksi`)** — Pemasukan dan pengeluaran pada tanggal lokal hari ini, dipisah dalam kelompok. Transaksi dapat dihapus.
+5. **Riwayat Transaksi Bulanan (`#riwayat-transaksi-bulanan`)** — Arsip dengan pilihan tahun yang tersedia (2026 dan 2027), bulan Januari–Desember, kalender tanggal dan detail transaksi untuk tanggal terpilih. Default: 2 Desember 2026.
+6. **Piutang (`#piutang`)** — Semua pemasukan berstatus `Belum Bayar` lintas tanggal, total nominal, pencarian nama, serta pilihan metode dan tindakan untuk menandai lunas.
+7. **Pelanggan (`#pelanggan`)** — Daftar nama yang tersimpan dari input pemasukan. Memilih nama membuka transaksi dan total nominal pelanggan. Menghapus pelanggan menghapus nama dari direktori/saran saja, bukan transaksi.
+8. **Layanan & Tarif (`#layanan`)** — Tautan tersedia, tetapi belum ada tampilan atau fungsi khusus pengelolaan tarif di implementasi saat ini. Tarif awal form pemasukan masih berupa nilai contoh.
+9. **Laporan (`#laporan`)** — Tautan ada di sidebar; belum ada tampilan atau logika laporan khusus yang diimplementasikan.
+10. **Pengaturan (`#pengaturan`)** — Tautan ada di sidebar; belum ada tampilan atau logika pengaturan khusus yang diimplementasikan.
+
+Menu Layanan & Tarif, Laporan, dan Pengaturan perlu dipandang sebagai placeholder: hash yang tidak dikenali oleh router saat ini jatuh kembali ke Dashboard.
+
+## 3. Logika Keuangan Inti
+
+### Hari Ini
+Tanggal hari ini dibuat berdasarkan komponen tanggal lokal perangkat dan direpresentasikan sebagai `YYYY-MM-DD`.
+
+- **Pemasukan lunas hari ini:** jumlah transaksi pemasukan bertanggal hari ini yang statusnya `Lunas`.
+- **Pengeluaran hari ini:** jumlah transaksi bertipe pengeluaran bertanggal hari ini.
+- **Laba/selisih hari ini:** pemasukan lunas hari ini dikurangi pengeluaran hari ini.
+- Riwayat harian memfilter data untuk tanggal yang sama; pemasukan dan pengeluaran ditampilkan terpisah. Total pemasukan pada bagian ini hanya menjumlahkan transaksi lunas.
+- Dashboard menampilkan maksimal lima transaksi terbaru yang bertanggal hari ini.
+
+Riwayat dan ringkasan diperbarui sesudah penyimpanan/penghapusan, saat halaman kembali aktif, serta oleh timer sekitar pergantian tengah malam lokal.
+
+### Saldo Kas
+`Saldo Kas = total seluruh pemasukan Lunas − total seluruh pengeluaran`.
+
+Perhitungan mencakup semua tanggal transaksi. Piutang `Belum Bayar` tidak dimasukkan sebelum pelunasan. Pemasukan lunas baru menambah saldo, pengeluaran menguranginya, dan pelunasan atau penghapusan menyebabkan hitung ulang.
+
+### Piutang Belum Lunas
+`Total Piutang = jumlah nominal seluruh pemasukan dengan status Belum Bayar`.
+
+Piutang dihitung lintas hari; pergantian tanggal tidak mengubahnya. Piutang bertambah saat pemasukan belum dibayar dicatat dan berkurang saat status transaksi yang sama diubah menjadi `Lunas` atau transaksi dihapus. Pengeluaran tidak termasuk piutang pelanggan.
+
+## 4. Alur Fitur
+
+### Input Pemasukan
+Form memuat tanggal, pelanggan, pilihan berat (kg) atau jumlah pakaian, harga satuan yang bisa diedit, total otomatis, status `Lunas`/`Belum Bayar`, dan metode `Tunai`/`Transfer/QRIS`.
+
+- Total dihitung sebagai jumlah × harga satuan.
+- Tanggal awal mengikuti tanggal lokal, tetapi dapat diubah.
+- Tarif awal adalah nilai contoh Rp8.000/kg atau Rp2.000/pakaian; belum dibaca dari menu Layanan & Tarif.
+- Picker nama membaca daftar pelanggan tersimpan, menyaring saran saat diketik, dan mendukung klik/tombol panah serta keyboard. Nama baru tetap dapat diketik.
+- Setelah penyimpanan berhasil, nama baru ditambahkan ke daftar pelanggan tanpa duplikasi karena perbedaan kapitalisasi.
+- Data pemasukan mencakup ID, jenis, tanggal, waktu pencatatan, nama pelanggan, jumlah/unit, harga satuan, nominal, status, dan metode. Validasi form browser digunakan untuk input wajib.
+
+### Input Pengeluaran
+Form berisi tanggal, kategori cepat (Pewangi, Plastik, Listrik/Token, Peralatan, Lainnya), nominal positif, dan catatan opsional. Data bertipe pengeluaran masuk ke penyimpanan transaksi bersama dan mengurangi saldo kas.
+
+### Riwayat Transaksi Harian
+Menu otomatis memfilter transaksi berdasarkan tanggal lokal hari ini, menunjukkan tanggal Indonesia, total pemasukan lunas dan pengeluaran, serta daftar tiap jenis secara terpisah. Tombol Hapus meminta konfirmasi; setelah penghapusan daftar dan ringkasan dihitung ulang.
+
+### Riwayat Transaksi Bulanan
+Pengguna memilih tahun yang tersedia, bulan Januari–Desember, lalu tanggal. Jumlah hari menyesuaikan tahun dan bulan (termasuk tahun kabisat). Kalender menandai tanggal yang memiliki transaksi. Detail tanggal memperlihatkan daftar dan subtotal pemasukan/pengeluaran; jika kosong, pesan kosong ditampilkan. Transaksi dapat dihapus dari tampilan ini.
+
+### Piutang
+Menu Piutang mengambil transaksi pemasukan dengan status `Belum Bayar` dari seluruh tanggal. Setiap baris menampilkan pelanggan, tanggal, jumlah/unit, dan nominal; total seluruh piutang ditampilkan di atas daftar, dengan pencarian berdasarkan nama. Untuk melunasi, pilih metode Tunai atau Transfer/QRIS, tekan **Tandai Lunas**, lalu konfirmasi. Aplikasi memperbarui status dan metode pada transaksi yang sama, mencatat waktu pelunasan, dan tidak membuat transaksi duplikat. Daftar piutang, saldo, dashboard, serta riwayat harian/bulanan disegarkan.
+
+### Pelanggan
+Daftar pelanggan diambil dari penyimpanan nama tersendiri. Memilih nama membuka riwayat order pemasukan dan total nilai transaksinya. Hapus nama tidak menghapus riwayat transaksi; penghapusan transaksi finansial dilakukan dari menu riwayat.
+
+## 5. Konsistensi Data dan User Flow
+
+### Penyimpanan dan sinkronisasi
+`rapiLaundryFinanceTransactions` adalah sumber yang sama untuk dashboard, transaksi harian, arsip bulanan, dan piutang. `rapiLaundrySetrikaCustomers` menyimpan direktori nama. Sesudah transaksi ditambahkan, dilunasi, atau dihapus, tampilan terkait dirender ulang dan nilai dashboard dihitung kembali dari data sumber. Event `storage` juga menangani perubahan dari tab lain pada origin yang sama. Perubahan lokal tetap terbatas pada browser/perangkat ini.
+
+### Alur penggunaan umum
+1. Buka `index.html`; Dashboard menjadi tampilan awal.
+2. Catat order melalui **Input Pemasukan**: pilih atau masukkan nama, isi berat/jumlah, tinjau total dan tarif, pilih status/metode, lalu simpan.
+3. Catat biaya melalui **Input Pengeluaran** dengan tanggal, kategori, nominal, dan catatan.
+4. Periksa metrik hari ini, saldo kas akumulatif, piutang, dan transaksi terbaru di Dashboard.
+5. Periksa transaksi tanggal hari ini di **Riwayat Transaksi** atau pilih tanggal historis di **Riwayat Transaksi Bulanan**.
+6. Buka **Piutang**, cari pelanggan, pilih metode dan tandai transaksi lunas untuk memperbarui saldo serta riwayat.
+7. Buka **Pelanggan** untuk direktori atau detail riwayat per pelanggan. Menghapus nama tidak menghapus transaksi.
+
+## 6. Batasan Implementasi Aktual
+
+- Penyimpanan hanya `localStorage`; belum ada server, login, backup otomatis, atau sinkronisasi lintas perangkat.
+- Tarif awal setrika merupakan contoh dan belum dikelola melalui menu tarif.
+- Menu Layanan & Tarif, Laporan, dan Pengaturan belum memiliki tampilan/fungsi khusus.
+- Status pembayaran yang dimodelkan adalah `Lunas` dan `Belum Bayar`; belum ada skema DP/cicilan.
+- Penghapusan transaksi bersifat langsung dari penyimpanan lokal dan tidak menyediakan undo/audit trail.
+
+Dokumen ini menjelaskan perilaku yang ditemukan di kode saat ditulis. Perbarui dokumentasi jika implementasi aplikasi berubah.
+
+### 4.3 Riwayat Transaksi Harian
+Menu otomatis memfilter transaksi berdasarkan tanggal lokal hari ini, menunjukkan tanggal dalam format Indonesia, total pemasukan lunas dan pengeluaran, serta daftar tiap jenis secara terpisah. Tombol Hapus meminta konfirmasi; setelah penghapusan daftar dan ringkasan dihitung ulang.
+
+### 4.4 Riwayat Transaksi Bulanan
+Pengguna memilih tahun yang tersedia, bulan Januari–Desember, lalu tanggal. Jumlah hari menyesuaikan tahun dan bulan (termasuk tahun kabisat). Kalender menandai tanggal dengan transaksi. Detail tanggal memperlihatkan daftar dan subtotal pemasukan/pengeluaran; jika kosong, pesan kosong ditampilkan. Transaksi dapat dihapus dari tampilan ini.
+
+### 4.5 Piutang
+Menu Piutang mengambil transaksi pemasukan dengan status `Belum Bayar` dari seluruh tanggal. Setiap baris menampilkan pelanggan, tanggal, jumlah/unit, dan nominal; total seluruh piutang ditampilkan di atas daftar, dengan pencarian berdasarkan nama. Untuk melunasi, pilih Tunai atau Transfer/QRIS, tekan **Tandai Lunas**, lalu konfirmasi. Aplikasi memperbarui status dan metode pada transaksi yang sama, mencatat waktu pelunasan, dan tidak membuat transaksi duplikat. Daftar piutang, saldo, dashboard, serta riwayat harian/bulanan disegarkan.
+
+### 4.6 Pelanggan
+Daftar pelanggan diambil dari penyimpanan nama tersendiri. Memilih nama membuka riwayat pemasukan serta total nominal transaksi pelanggan. Hapus nama tidak menghapus riwayat transaksi; transaksi finansial dihapus dari menu riwayat.
+
+## 5. Konsistensi Data dan User Flow
+
+### Penyimpanan dan sinkronisasi
+`rapiLaundryFinanceTransactions` adalah sumber yang sama untuk dashboard, riwayat harian, arsip bulanan, dan piutang. `rapiLaundrySetrikaCustomers` menyimpan direktori nama. Sesudah transaksi ditambahkan, dilunasi, atau dihapus, tampilan terkait dirender ulang dan nilai dashboard dihitung kembali dari data sumber. Event `storage` membantu pembaruan bila data berubah dari tab lain pada origin sama. Data lokal belum tersinkron ke server.
+
+### Alur penggunaan umum
+1. Buka `index.html`; Dashboard menjadi tampilan awal.
+2. Catat order melalui **Input Pemasukan**: pilih atau masukkan nama, isi berat/jumlah, tinjau total dan tarif, pilih status/metode, lalu simpan.
+3. Catat biaya melalui **Input Pengeluaran** dengan tanggal, kategori, nominal, dan catatan.
+4. Periksa angka hari ini, saldo kas, piutang, dan transaksi terbaru di Dashboard.
+5. Gunakan **Riwayat Transaksi** untuk tanggal hari ini atau **Riwayat Transaksi Bulanan** untuk tanggal historis.
+6. Buka **Piutang**, cari pelanggan, pilih metode pembayaran, lalu tandai transaksi lunas.
+7. Buka **Pelanggan** untuk direktori dan riwayat per pelanggan. Menghapus nama tidak menghapus transaksi.
+
+## 6. Batasan Implementasi Aktual
+
+- Penyimpanan menggunakan `localStorage`; belum ada server, login, backup otomatis, atau sinkronisasi lintas perangkat.
+- Tarif awal setrika adalah nilai contoh dan belum dikelola melalui menu Layanan & Tarif.
+- Menu Layanan & Tarif, Laporan, dan Pengaturan tampil di sidebar, tetapi belum memiliki tampilan atau fungsi khusus.
+- Status pembayaran yang dimodelkan adalah `Lunas` dan `Belum Bayar`; belum ada skema DP/cicilan.
+- Penghapusan transaksi menghapus catatan dari penyimpanan lokal dan tidak menyediakan undo/audit trail.
+
+Dokumen ini menjelaskan perilaku yang ditemukan pada kode saat ditulis. Perbarui dokumentasi jika implementasi berubah.

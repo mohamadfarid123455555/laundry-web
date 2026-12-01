@@ -301,15 +301,33 @@ if (monthlyYearSelect && monthlyMonthSelect) {
   });
 }
 
+function getLocalDateString(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 function renderTransactionHistory() {
   const incomeHistoryList = document.getElementById('income-history-list');
   const expenseHistoryList = document.getElementById('expense-history-list');
   if (!incomeHistoryList || !expenseHistoryList) return;
 
-  const transactions = readFinanceTransactions()
-    .sort((first, second) => String(second.date || '').localeCompare(String(first.date || '')) || String(second.id || '').localeCompare(String(first.id || '')));
-  const incomeTransactions = transactions.filter((transaction) => transaction.type !== 'expense');
-  const expenseTransactions = transactions.filter((transaction) => transaction.type === 'expense');
+  const today = getLocalDateString();
+  const dateLabel = document.getElementById('daily-history-date');
+  if (dateLabel) {
+    dateLabel.textContent = new Intl.DateTimeFormat('id-ID', {
+      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+    }).format(new Date(`${today}T12:00:00`));
+  }
+  const todayTransactions = readFinanceTransactions().filter((transaction) => transaction.date === today);
+  const incomeTransactions = todayTransactions.filter((transaction) => transaction.type !== 'expense');
+  const expenseTransactions = todayTransactions.filter((transaction) => transaction.type === 'expense');
+  const paidIncomeTransactions = incomeTransactions.filter((transaction) => transaction.status === 'Lunas');
+  const incomeTotalElement = document.getElementById('daily-income-total');
+  const expenseTotalElement = document.getElementById('daily-expense-total');
+  if (incomeTotalElement) incomeTotalElement.textContent = moneyFormatter.format(paidIncomeTransactions.reduce((sum, transaction) => sum + (Number(transaction.amount) || 0), 0));
+  if (expenseTotalElement) expenseTotalElement.textContent = moneyFormatter.format(expenseTransactions.reduce((sum, transaction) => sum + (Number(transaction.amount) || 0), 0));
 
   function renderGroup(historyList, entries, isExpense) {
     if (!entries.length) {
@@ -326,7 +344,7 @@ function renderTransactionHistory() {
     const heading = document.createElement('strong');
     heading.textContent = isExpense ? transaction.category || 'Pengeluaran' : transaction.customer || 'Pemasukan';
     const description = document.createElement('small');
-    const descriptionParts = [transaction.date || 'Tanggal tidak diketahui'];
+    const descriptionParts = [];
     if (isExpense) {
       if (transaction.notes) descriptionParts.push(transaction.notes);
     } else {
@@ -383,6 +401,23 @@ function refreshDashboardData() {
   renderMonthlyHistory();
 }
 
+let dailyHistoryRefreshTimer;
+function scheduleDailyHistoryRefresh() {
+  window.clearTimeout(dailyHistoryRefreshTimer);
+  const now = new Date();
+  const nextLocalMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+  dailyHistoryRefreshTimer = window.setTimeout(() => {
+    refreshDashboardData();
+    scheduleDailyHistoryRefresh();
+  }, Math.max(1000, nextLocalMidnight.getTime() - now.getTime()));
+}
+
+scheduleDailyHistoryRefresh();
+window.addEventListener('focus', refreshDashboardData);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refreshDashboardData();
+});
+
 refreshDashboardData();
 window.addEventListener('storage', (event) => {
   if (event.key === financeTransactionsKey) refreshDashboardData();
@@ -421,7 +456,7 @@ if (expenseForm) {
     expenseMessage.textContent = `Pengeluaran ${moneyFormatter.format(amount)} (${entry.category}) berhasil disimpan.`;
     expenseForm.reset();
     expenseDate.value = todayLocal;
-    refreshFinanceSummary();
+    refreshDashboardData();
   });
 }
 
@@ -433,21 +468,110 @@ if (setrikaForm) {
   const totalElement = document.getElementById('setrika-total');
   const messageElement = document.getElementById('setrika-message');
   const customerInput = setrikaForm.elements.customer;
-  const customerHistory = document.getElementById('customer-history');
+  const customerPicker = document.querySelector('.customer-picker-field');
+  const customerSuggestions = document.getElementById('customer-suggestions');
+  const customerPickerToggle = document.getElementById('customer-picker-toggle');
   const transactionDateInput = setrikaForm.elements['transaction-date'];
   const customerStorageKey = 'rapiLaundrySetrikaCustomers';
   const dateNow = new Date();
   const localDate = new Date(dateNow.getTime() - dateNow.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const formatRupiah = (value) => `Rp ${Math.round(value).toLocaleString('id-ID')}`;
   let customerNames = readCustomerNames();
+  let highlightedCustomerIndex = -1;
 
-  function renderCustomerHistory() {
-    customerHistory.replaceChildren(...customerNames.map((name) => {
-      const option = document.createElement('option');
-      option.value = name;
-      return option;
-    }));
+  function closeCustomerSuggestions() {
+    customerSuggestions.hidden = true;
+    customerInput.setAttribute('aria-expanded', 'false');
+    customerPickerToggle.setAttribute('aria-expanded', 'false');
+    highlightedCustomerIndex = -1;
   }
+
+  function selectCustomer(name) {
+    customerInput.value = name.trim().replace(/\s+/g, ' ');
+    customerInput.setCustomValidity('');
+    closeCustomerSuggestions();
+    customerInput.focus();
+  }
+
+  function renderCustomerSuggestions(showAll = false) {
+    customerNames = readCustomerNames();
+    const query = customerInput.value.trim().toLocaleLowerCase('id-ID');
+    const matches = customerNames.filter((name) => showAll || !query || name.toLocaleLowerCase('id-ID').includes(query));
+    customerSuggestions.replaceChildren();
+
+    if (!matches.length) {
+      if (showAll && !query) {
+        const empty = document.createElement('div');
+        empty.className = 'customer-suggestions-empty';
+        empty.textContent = 'Belum ada nama pelanggan tersimpan. Ketik nama baru.';
+        customerSuggestions.append(empty);
+        customerSuggestions.hidden = false;
+        customerInput.setAttribute('aria-expanded', 'true');
+        customerPickerToggle.setAttribute('aria-expanded', 'true');
+      } else {
+        closeCustomerSuggestions();
+      }
+      return;
+    }
+
+    matches.forEach((name, index) => {
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'customer-suggestion-option';
+      option.id = `customer-suggestion-${index}`;
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', 'false');
+      option.textContent = name;
+      option.addEventListener('mousedown', (event) => event.preventDefault());
+      option.addEventListener('click', () => selectCustomer(name));
+      customerSuggestions.append(option);
+    });
+    customerSuggestions.hidden = false;
+    customerInput.setAttribute('aria-expanded', 'true');
+    customerPickerToggle.setAttribute('aria-expanded', 'true');
+  }
+
+  customerPickerToggle.addEventListener('click', () => {
+    if (customerSuggestions.hidden) {
+      renderCustomerSuggestions(true);
+      customerInput.focus();
+    } else {
+      closeCustomerSuggestions();
+    }
+  });
+  customerInput.addEventListener('focus', () => renderCustomerSuggestions());
+  customerInput.addEventListener('input', () => {
+    customerInput.setCustomValidity('');
+    renderCustomerSuggestions();
+  });
+  customerInput.addEventListener('keydown', (event) => {
+    const options = [...customerSuggestions.querySelectorAll('.customer-suggestion-option')];
+    if (customerSuggestions.hidden || !options.length) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      highlightedCustomerIndex = event.key === 'ArrowDown'
+        ? (highlightedCustomerIndex + 1) % options.length
+        : (highlightedCustomerIndex - 1 + options.length) % options.length;
+      options.forEach((option, index) => {
+        option.setAttribute('aria-selected', String(index === highlightedCustomerIndex));
+        if (index === highlightedCustomerIndex) option.scrollIntoView({ block: 'nearest' });
+      });
+    } else if (event.key === 'Enter' && highlightedCustomerIndex >= 0) {
+      event.preventDefault();
+      selectCustomer(options[highlightedCustomerIndex].textContent);
+    } else if (event.key === 'Escape') {
+      closeCustomerSuggestions();
+    }
+  });
+  document.addEventListener('click', (event) => {
+    if (!customerPicker.contains(event.target)) closeCustomerSuggestions();
+  });
+  window.addEventListener('storage', (event) => {
+    if (event.key === customerStorageKey) {
+      customerNames = readCustomerNames();
+      if (!customerSuggestions.hidden) renderCustomerSuggestions();
+    }
+  });
 
   function updateSetrikaTotal() {
     const quantity = Number(quantityInput.value) || 0;
@@ -468,7 +592,6 @@ if (setrikaForm) {
   }
 
   transactionDateInput.value = localDate;
-  renderCustomerHistory();
   setDefaultRate();
   unitInputs.forEach((input) => input.addEventListener('change', () => {
     if (input.checked) {
@@ -514,7 +637,7 @@ if (setrikaForm) {
       const normalizedName = customerName.trim();
       customerNames = [normalizedName, ...customerNames.filter((name) => name.toLocaleLowerCase('id-ID') !== normalizedName.toLocaleLowerCase('id-ID'))];
       localStorage.setItem(customerStorageKey, JSON.stringify(customerNames));
-      renderCustomerHistory();
+      renderCustomerSuggestions();
       renderCustomerDirectory();
     } catch {
       messageElement.textContent = 'Data pemasukan tidak dapat disimpan. Periksa penyimpanan browser.';
@@ -522,7 +645,7 @@ if (setrikaForm) {
     }
 
     messageElement.textContent = `Pemasukan ${formatRupiah(total)} untuk ${customerName} (${status}, ${method}) berhasil disimpan.`;
-    refreshFinanceSummary();
+    refreshDashboardData();
     setrikaForm.reset();
     transactionDateInput.value = localDate;
     quantityInput.value = '';

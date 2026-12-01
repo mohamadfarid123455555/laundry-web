@@ -184,6 +184,117 @@ if (customerListElement) {
   });
 }
 
+const monthlyMonthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+let selectedMonthlyDay = 2;
+
+function renderMonthlyHistory() {
+  const monthSelect = document.getElementById('monthly-month-select');
+  const calendar = document.getElementById('monthly-calendar');
+  const detail = document.getElementById('monthly-selected-day');
+  if (!monthSelect || !calendar || !detail) return;
+
+  const month = Number(monthSelect.value);
+  const daysInMonth = new Date(2026, month, 0).getDate();
+  if (selectedMonthlyDay > daysInMonth) selectedMonthlyDay = daysInMonth;
+  const transactions = readFinanceTransactions().filter((transaction) => {
+    const parts = String(transaction.date || '').split('-').map(Number);
+    return parts[0] === 2026 && parts[1] === month;
+  });
+  const daysWithTransactions = new Set(transactions.map((transaction) => Number(String(transaction.date).split('-')[2])));
+
+  calendar.replaceChildren(...Array.from({ length: daysInMonth }, (_, index) => {
+    const day = index + 1;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `monthly-day-button${day === selectedMonthlyDay ? ' selected' : ''}${daysWithTransactions.has(day) ? ' has-transactions' : ''}`;
+    button.textContent = String(day);
+    button.setAttribute('aria-label', `${day} ${monthlyMonthNames[month - 1]} 2026${daysWithTransactions.has(day) ? ', ada transaksi' : ''}`);
+    button.setAttribute('aria-pressed', String(day === selectedMonthlyDay));
+    button.addEventListener('click', () => {
+      selectedMonthlyDay = day;
+      renderMonthlyHistory();
+    });
+    return button;
+  }));
+
+  const dateString = `2026-${String(month).padStart(2, '0')}-${String(selectedMonthlyDay).padStart(2, '0')}`;
+  const dayTransactions = transactions.filter((transaction) => transaction.date === dateString);
+  const incomeTransactions = dayTransactions.filter((transaction) => transaction.type !== 'expense');
+  const expenseTransactions = dayTransactions.filter((transaction) => transaction.type === 'expense');
+  const incomeTotal = incomeTransactions.reduce((sum, transaction) => sum + (Number(transaction.amount) || 0), 0);
+  const expenseTotal = expenseTransactions.reduce((sum, transaction) => sum + (Number(transaction.amount) || 0), 0);
+
+  const heading = document.createElement('header');
+  heading.className = 'monthly-day-detail-heading';
+  const title = document.createElement('h3');
+  title.textContent = `${selectedMonthlyDay} ${monthlyMonthNames[month - 1]} 2026`;
+  const subtitle = document.createElement('p');
+  subtitle.textContent = dayTransactions.length ? `${dayTransactions.length} transaksi pada tanggal ini` : 'Belum ada data transaksi pada tanggal ini.';
+  heading.append(title, subtitle);
+  detail.replaceChildren(heading);
+
+  function appendTransactionGroup(groupTitle, entries, total, isExpense) {
+    const group = document.createElement('section');
+    group.className = 'history-group monthly-detail-group';
+    const groupHeading = document.createElement('div');
+    groupHeading.className = 'history-group-heading';
+    const label = document.createElement('h4');
+    label.textContent = groupTitle;
+    const sum = document.createElement('strong');
+    sum.className = `monthly-total${isExpense ? ' expense-total' : ' income-total'}`;
+    sum.textContent = moneyFormatter.format(total);
+    groupHeading.append(label, sum);
+    group.append(groupHeading);
+
+    if (!entries.length) {
+      const empty = document.createElement('div');
+      empty.className = 'history-empty';
+      empty.textContent = `Belum ada data ${isExpense ? 'pengeluaran' : 'pemasukan'} pada tanggal ini.`;
+      group.append(empty);
+    } else {
+      const list = document.createElement('div');
+      list.className = 'history-list';
+      entries.forEach((transaction) => {
+        const row = document.createElement('article');
+        row.className = `history-item ${isExpense ? 'history-expense' : 'history-income'}`;
+        const details = document.createElement('div');
+        details.className = 'history-details';
+        const name = document.createElement('strong');
+        name.textContent = isExpense ? transaction.category || 'Pengeluaran' : transaction.customer || 'Pemasukan';
+        const description = document.createElement('small');
+        description.textContent = isExpense
+          ? transaction.notes || 'Pengeluaran operasional'
+          : [transaction.quantity !== undefined ? `${transaction.quantity} ${transaction.unit || ''}`.trim() : '', transaction.status || 'Belum Bayar', transaction.method || ''].filter(Boolean).join(' · ');
+        details.append(name, description);
+        const amount = document.createElement('strong');
+        amount.className = 'history-amount';
+        amount.textContent = `${isExpense ? '−' : '+'}${moneyFormatter.format(Number(transaction.amount) || 0)}`;
+        const deleteButton = document.createElement('button');
+        deleteButton.type = 'button';
+        deleteButton.className = 'history-delete';
+        deleteButton.dataset.deleteTransaction = String(transaction.id || '');
+        deleteButton.textContent = 'Hapus';
+        row.append(details, amount, deleteButton);
+        list.append(row);
+      });
+      group.append(list);
+    }
+    detail.append(group);
+  }
+
+  appendTransactionGroup('Riwayat Pemasukan', incomeTransactions, incomeTotal, false);
+  appendTransactionGroup('Riwayat Pengeluaran', expenseTransactions, expenseTotal, true);
+}
+
+const monthlyMonthSelect = document.getElementById('monthly-month-select');
+if (monthlyMonthSelect) {
+  monthlyMonthSelect.value = '12';
+  monthlyMonthSelect.addEventListener('change', () => {
+    selectedMonthlyDay = 1;
+    renderMonthlyHistory();
+  });
+}
+
 function renderTransactionHistory() {
   const incomeHistoryList = document.getElementById('income-history-list');
   const expenseHistoryList = document.getElementById('expense-history-list');
@@ -252,6 +363,7 @@ if (historyListElement) {
       const remaining = readFinanceTransactions().filter((transaction) => String(transaction.id) !== transactionId);
       localStorage.setItem(financeTransactionsKey, JSON.stringify(remaining));
       renderTransactionHistory();
+      renderMonthlyHistory();
       refreshFinanceSummary();
     } catch {
       window.alert('Transaksi tidak dapat dihapus. Periksa penyimpanan browser.');
@@ -262,6 +374,7 @@ if (historyListElement) {
 function refreshDashboardData() {
   refreshFinanceSummary();
   renderTransactionHistory();
+  renderMonthlyHistory();
 }
 
 refreshDashboardData();
@@ -424,7 +537,7 @@ function closeDashboardSidebar() {
 }
 
 function showAppView(viewName) {
-  const validViews = ['dashboard', 'income', 'expense', 'history', 'customers'];
+  const validViews = ['dashboard', 'income', 'expense', 'history', 'monthly', 'customers'];
   const view = validViews.includes(viewName) ? viewName : 'dashboard';
   document.querySelectorAll('.page-view').forEach((section) => {
     section.hidden = section.dataset.view !== view;
@@ -437,8 +550,17 @@ function showAppView(viewName) {
   });
   document.body.dataset.currentView = view;
   const mobileTitle = document.querySelector('.mobile-dashboard-bar > strong');
-  if (mobileTitle) mobileTitle.textContent = view === 'income' ? 'Input Pemasukan' : view === 'expense' ? 'Input Pengeluaran' : view === 'history' ? 'Riwayat Transaksi' : view === 'customers' ? 'Pelanggan' : 'Dashboard';
+  if (mobileTitle) mobileTitle.textContent = view === 'income' ? 'Input Pemasukan' : view === 'expense' ? 'Input Pengeluaran' : view === 'history' ? 'Riwayat Transaksi' : view === 'monthly' ? 'Riwayat Bulanan' : view === 'customers' ? 'Pelanggan' : 'Dashboard';
   closeDashboardSidebar();
+  if (view === 'monthly') {
+    const monthSelect = document.getElementById('monthly-month-select');
+    if (monthSelect && !monthSelect.dataset.initialized) {
+      monthSelect.value = '12';
+      selectedMonthlyDay = 2;
+      monthSelect.dataset.initialized = 'true';
+    }
+    renderMonthlyHistory();
+  }
   if (view === 'history') renderTransactionHistory();
   if (view === 'customers') renderCustomerDirectory();
   window.scrollTo(0, 0);
@@ -446,7 +568,7 @@ function showAppView(viewName) {
 
 function syncAppViewFromHash() {
   const hash = window.location.hash.slice(1);
-  const view = hash === 'input-pemasukan-setrika' ? 'income' : hash === 'input-pengeluaran-operasional' ? 'expense' : hash === 'riwayat-transaksi' ? 'history' : hash === 'pelanggan' ? 'customers' : 'dashboard';
+  const view = hash === 'input-pemasukan-setrika' ? 'income' : hash === 'input-pengeluaran-operasional' ? 'expense' : hash === 'riwayat-transaksi' ? 'history' : hash === 'riwayat-transaksi-bulanan' ? 'monthly' : hash === 'pelanggan' ? 'customers' : 'dashboard';
   showAppView(view);
 }
 

@@ -17,6 +17,7 @@
         <a class="dashboard-nav-item" href="#input-pemasukan-setrika" data-view-link="income"><span>＋</span>Input Pemasukan (Order Setrika)</a>
         <a class="dashboard-nav-item" href="#input-pengeluaran-operasional" data-view-link="expense"><span>−</span>Input Pengeluaran (Operasional)</a>
         <a class="dashboard-nav-item" href="#riwayat-transaksi" data-view-link="history"><span>▤</span>Riwayat Transaksi</a>
+        <a class="dashboard-nav-item" href="#riwayat-transaksi-bulanan" data-view-link="monthly"><span>▦</span>Riwayat Transaksi Bulanan</a>
         <a class="dashboard-nav-item" href="#pelanggan" data-view-link="customers"><span>♙</span>Pelanggan</a>
         <a class="dashboard-nav-item" href="#layanan"><span>◇</span>Layanan & Tarif</a>
         <a class="dashboard-nav-item" href="#laporan"><span>▥</span>Laporan</a>
@@ -81,6 +82,12 @@
       <section class="history-group" aria-labelledby="income-history-title"><div class="history-group-heading"><h3 id="income-history-title">Riwayat Pemasukan</h3><span class="history-group-badge income-badge">Masuk</span></div><div class="history-list" id="income-history-list" aria-live="polite"></div></section>
       <section class="history-group" aria-labelledby="expense-history-title"><div class="history-group-heading"><h3 id="expense-history-title">Riwayat Pengeluaran</h3><span class="history-group-badge expense-badge">Keluar</span></div><div class="history-list" id="expense-history-list" aria-live="polite"></div></section>
       <p class="setrika-demo-note">Menghapus transaksi akan langsung memperbarui ringkasan dashboard.</p>
+    </section>
+    <section class="setrika-panel page-view" id="riwayat-transaksi-bulanan" data-view="monthly" aria-labelledby="monthly-history-title">
+      <header class="setrika-header"><div><div class="eyebrow">ARSIP TRANSAKSI</div><h2 id="monthly-history-title">Riwayat Transaksi Bulanan</h2><p>Pilih bulan tahun 2026 dan tanggal untuk melihat pemasukan serta pengeluaran.</p></div><span class="setrika-icon" aria-hidden="true">▦</span></header>
+      <div class="monthly-controls"><label for="monthly-month-select">Bulan</label><select id="monthly-month-select"><option value="1">Januari 2026</option><option value="2">Februari 2026</option><option value="3">Maret 2026</option><option value="4">April 2026</option><option value="5">Mei 2026</option><option value="6">Juni 2026</option><option value="7">Juli 2026</option><option value="8">Agustus 2026</option><option value="9">September 2026</option><option value="10">Oktober 2026</option><option value="11">November 2026</option><option value="12" selected>Desember 2026</option></select></div>
+      <div class="monthly-calendar" id="monthly-calendar" aria-label="Pilih tanggal"></div>
+      <section class="monthly-selected-day" id="monthly-selected-day" aria-live="polite"></section>
     </section>
     <section class="setrika-panel expense-panel page-view" id="input-pengeluaran-operasional" data-view="expense" aria-labelledby="expense-title">
       <header class="setrika-header"><div><div class="eyebrow">PENGELUARAN BARU</div><h2 id="expense-title">Pengeluaran Operasional</h2><p>Isi tanggal, kategori, nominal, dan catatan singkat.</p></div><span class="setrika-icon expense-icon" aria-hidden="true">−</span></header>

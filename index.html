@@ -40,23 +40,23 @@
     <section class="finance-overview page-view" data-view="dashboard" aria-label="Ringkasan keuangan">
       <section class="finance-period" aria-labelledby="today-finance-title">
         <header class="finance-period-header"><div><h2 id="today-finance-title">Hari Ini</h2><p>Ringkasan arus kas harian</p></div><span class="period-date" id="today-period-date"></span></header>
-        <div class="finance-grid">
+        <div class="finance-grid daily-finance-grid">
           <article class="finance-card income-card"><span class="finance-label">Pemasukan lunas</span><strong id="today-income">Rp 0</strong><small>Uang masuk dari pembayaran lunas</small></article>
           <article class="finance-card expense-card"><span class="finance-label">Pengeluaran</span><strong id="today-expense">Rp 0</strong><small>Biaya operasional hari ini</small></article>
-          <article class="finance-card profit-card"><span class="finance-label">Laba bersih</span><strong id="today-profit">Rp 0</strong><small>Pemasukan lunas dikurangi pengeluaran</small></article>
-          <article class="finance-card receivable-card"><span class="finance-label">Piutang</span><strong id="today-receivable">Rp 0</strong><small>Belum dibayar · tidak dihitung sebagai kas masuk</small></article>
+          <article class="finance-card profit-card"><span class="finance-label">Selisih / Laba Hari Ini</span><strong id="today-profit">Rp 0</strong><small>Pemasukan lunas hari ini dikurangi pengeluaran hari ini</small></article>
         </div>
       </section>
-      <section class="finance-period" aria-labelledby="month-finance-title">
-        <header class="finance-period-header"><div><h2 id="month-finance-title">Bulan Ini</h2><p>Akumulasi arus kas bulanan</p></div><span class="period-date" id="month-period-date"></span></header>
-        <div class="finance-grid">
-          <article class="finance-card income-card"><span class="finance-label">Pemasukan lunas</span><strong id="month-income">Rp 0</strong><small>Total uang masuk dari pembayaran lunas</small></article>
-          <article class="finance-card expense-card"><span class="finance-label">Pengeluaran</span><strong id="month-expense">Rp 0</strong><small>Total biaya operasional bulan ini</small></article>
-          <article class="finance-card profit-card"><span class="finance-label">Laba bersih</span><strong id="month-profit">Rp 0</strong><small>Pemasukan lunas dikurangi pengeluaran</small></article>
-          <article class="finance-card receivable-card"><span class="finance-label">Piutang</span><strong id="month-receivable">Rp 0</strong><small>Order belum dibayar · di luar pemasukan lunas</small></article>
+      <section class="finance-period" aria-label="Saldo saat ini dan piutang">
+        <div class="finance-grid dashboard-balance-grid">
+          <article class="finance-card balance-card"><span class="finance-label">Saldo Kas Saat Ini</span><strong id="current-cash-balance">Rp 0</strong><small>Akumulasi pemasukan lunas dikurangi seluruh pengeluaran (belum termasuk piutang)</small></article>
+          <article class="finance-card receivable-card"><span class="finance-label">Piutang Belum Lunas</span><strong id="current-receivable">Rp 0</strong><small>Akumulasi seluruh transaksi berstatus Belum Bayar</small></article>
         </div>
       </section>
-      <p class="finance-demo-note">Ringkasan dihitung dari transaksi pemasukan dan pengeluaran yang tersimpan di browser ini.</p>
+      <section class="dashboard-recent panel" aria-labelledby="recent-transactions-title">
+        <header class="dashboard-section-heading"><div><h2 id="recent-transactions-title">Transaksi Terakhir</h2><p id="recent-transactions-date"></p></div><span class="recent-count">Maks. 5 hari ini</span></header>
+        <div class="recent-transactions-list" id="recent-transactions-list" aria-live="polite"></div>
+      </section>
+      <p class="finance-demo-note">Ringkasan dihitung dari transaksi tersimpan di browser ini. Saldo mencakup seluruh riwayat transaksi.</p>
     </section>
     <section class="setrika-panel page-view" id="input-pemasukan-setrika" data-view="income" aria-labelledby="setrika-title">
       <header class="setrika-header"><div><div class="eyebrow">PEMASUKAN BARU</div><h2 id="setrika-title">Input Pemasukan (Order Setrika)</h2><p>Catat layanan setrika dan hitung total pembayaran secara otomatis.</p></div><span class="setrika-icon" aria-hidden="true">＋</span></header>

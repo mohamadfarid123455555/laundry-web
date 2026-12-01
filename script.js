@@ -13,38 +13,83 @@ function readFinanceTransactions() {
 
 function refreshFinanceSummary() {
   const todayElement = document.getElementById('today-period-date');
-  const monthElement = document.getElementById('month-period-date');
-  if (!todayElement || !monthElement) return;
+  if (!todayElement) return;
 
   const now = new Date();
-  const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  const month = today.slice(0, 7);
+  const today = getLocalDateString(now);
   todayElement.textContent = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).format(now);
-  monthElement.textContent = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(now);
 
-  const totals = {
-    today: { income: 0, expense: 0, receivable: 0 },
-    month: { income: 0, expense: 0, receivable: 0 },
+  const allTransactions = readFinanceTransactions();
+  const todayTransactions = allTransactions.filter((transaction) => transaction.date === today);
+  const todayIncome = todayTransactions
+    .filter((transaction) => transaction.type !== 'expense' && transaction.status === 'Lunas')
+    .reduce((sum, transaction) => sum + (Number(transaction.amount) || 0), 0);
+  const todayExpense = todayTransactions
+    .filter((transaction) => transaction.type === 'expense')
+    .reduce((sum, transaction) => sum + (Number(transaction.amount) || 0), 0);
+  const todayReceivable = todayTransactions
+    .filter((transaction) => transaction.type !== 'expense' && transaction.status !== 'Lunas')
+    .reduce((sum, transaction) => sum + (Number(transaction.amount) || 0), 0);
+
+  const allPaidIncome = allTransactions
+    .filter((transaction) => transaction.type !== 'expense' && transaction.status === 'Lunas')
+    .reduce((sum, transaction) => sum + (Number(transaction.amount) || 0), 0);
+  const allExpenses = allTransactions
+    .filter((transaction) => transaction.type === 'expense')
+    .reduce((sum, transaction) => sum + (Number(transaction.amount) || 0), 0);
+  const allReceivables = allTransactions
+    .filter((transaction) => transaction.type !== 'expense' && transaction.status !== 'Lunas')
+    .reduce((sum, transaction) => sum + (Number(transaction.amount) || 0), 0);
+
+  const values = {
+    'today-income': todayIncome,
+    'today-expense': todayExpense,
+    'today-profit': todayIncome - todayExpense,
+    'today-receivable': todayReceivable,
+    'current-cash-balance': allPaidIncome - allExpenses,
+    'current-receivable': allReceivables,
   };
-  readFinanceTransactions().forEach((transaction) => {
-    const date = String(transaction.date || '');
-    const amount = Number(transaction.amount) || 0;
-    const periods = [];
-    if (date === today) periods.push('today');
-    if (date.startsWith(month)) periods.push('month');
-    periods.forEach((period) => {
-      if (transaction.type === 'expense') totals[period].expense += amount;
-      else if (transaction.status === 'Lunas') totals[period].income += amount;
-      else totals[period].receivable += amount;
-    });
+  Object.entries(values).forEach(([id, value]) => {
+    const element = document.getElementById(id);
+    if (element) element.textContent = moneyFormatter.format(value);
   });
 
-  ['today', 'month'].forEach((period) => {
-    document.getElementById(`${period}-income`).textContent = moneyFormatter.format(totals[period].income);
-    document.getElementById(`${period}-expense`).textContent = moneyFormatter.format(totals[period].expense);
-    document.getElementById(`${period}-profit`).textContent = moneyFormatter.format(totals[period].income - totals[period].expense);
-    document.getElementById(`${period}-receivable`).textContent = moneyFormatter.format(totals[period].receivable);
-  });
+  const recentDate = document.getElementById('recent-transactions-date');
+  if (recentDate) recentDate.textContent = `Transaksi tanggal ${new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).format(now)}`;
+  renderRecentTransactions(todayTransactions);
+}
+
+function renderRecentTransactions(transactions) {
+  const list = document.getElementById('recent-transactions-list');
+  if (!list) return;
+  const recent = [...transactions]
+    .sort((first, second) => String(second.createdAt || second.id || '').localeCompare(String(first.createdAt || first.id || '')))
+    .slice(0, 5);
+
+  if (!recent.length) {
+    list.innerHTML = '<div class="recent-empty">Belum ada transaksi hari ini.</div>';
+    return;
+  }
+
+  list.replaceChildren(...recent.map((transaction) => {
+    const isExpense = transaction.type === 'expense';
+    const row = document.createElement('article');
+    row.className = `recent-transaction ${isExpense ? 'recent-expense' : 'recent-income'}`;
+    const details = document.createElement('div');
+    details.className = 'recent-transaction-details';
+    const title = document.createElement('strong');
+    title.textContent = isExpense ? transaction.category || 'Pengeluaran' : transaction.customer || 'Pemasukan';
+    const description = document.createElement('small');
+    description.textContent = isExpense
+      ? transaction.notes || 'Pengeluaran operasional'
+      : [transaction.quantity !== undefined ? `${transaction.quantity} ${transaction.unit || ''}`.trim() : '', transaction.status || 'Belum Bayar', transaction.method || ''].filter(Boolean).join(' · ');
+    details.append(title, description);
+    const amount = document.createElement('strong');
+    amount.className = 'recent-transaction-amount';
+    amount.textContent = `${isExpense ? '−' : '+'}${moneyFormatter.format(Number(transaction.amount) || 0)}`;
+    row.append(details, amount);
+    return row;
+  }));
 }
 
 function readCustomerNames() {
@@ -439,6 +484,7 @@ if (expenseForm) {
       id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`,
       type: 'expense',
       date: expenseDate.value,
+      createdAt: new Date().toISOString(),
       category: expenseForm.elements.category.value,
       amount,
       notes: expenseForm.elements.notes.value.trim(),
@@ -622,6 +668,7 @@ if (setrikaForm) {
       id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`,
       type: 'income',
       date: transactionDateInput.value,
+      createdAt: new Date().toISOString(),
       customer: customerName,
       quantity: Number(quantityInput.value),
       unit,

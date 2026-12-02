@@ -595,7 +595,13 @@ function renderTransactionHistory() {
 
       const actions = document.createElement('div');
       actions.className = 'history-actions';
-      actions.append(removeButton);
+      const editButton = document.createElement('button');
+      editButton.type = 'button';
+      editButton.className = 'history-delete history-edit';
+      editButton.dataset.editTransaction = String(transaction.id || '');
+      editButton.textContent = 'Edit';
+      editButton.setAttribute('aria-label', `Edit transaksi ${heading.textContent}`);
+      actions.append(editButton, removeButton);
       if (!isExpense) { const receiptButton = document.createElement('button'); receiptButton.type = 'button'; receiptButton.className = 'history-delete history-receipt'; receiptButton.dataset.receiptId = String(transaction.id); receiptButton.textContent = 'Struk'; actions.append(receiptButton); }
       item.append(details, amount, actions);
       return item;
@@ -606,9 +612,58 @@ function renderTransactionHistory() {
   renderGroup(expenseHistoryList, expenseTransactions, true);
 }
 
+const editTransactionModal = document.getElementById('edit-transaction-modal');
+const editTransactionForm = document.getElementById('edit-transaction-form');
+const editTransactionMessage = document.getElementById('edit-transaction-message');
+let editingTransactionId = null;
+function closeTransactionEditor() { if (editTransactionModal) editTransactionModal.hidden = true; editingTransactionId = null; }
+function openTransactionEditor(id) {
+  const tx = readFinanceTransactions().find((item) => String(item.id) === String(id));
+  if (!tx || !editTransactionModal || !editTransactionForm) return;
+  editingTransactionId = String(tx.id);
+  editTransactionMessage.textContent = '';
+  const expense = tx.type === 'expense';
+  editTransactionForm.innerHTML = `<label class="edit-field"><span>Tanggal</span><input name="date" type="date" required></label>${expense ? `<label class="edit-field"><span>Kategori</span><select name="category" required><option>Pewangi</option><option>Plastik</option><option>Listrik/Token</option><option>Peralatan</option><option>Lainnya</option></select></label><label class="edit-field"><span>Nominal (Rp)</span><input name="amount" type="number" min="1" step="1" required></label><label class="edit-field edit-field-wide"><span>Keterangan</span><input name="notes" type="text" maxlength="120"></label>` : `<label class="edit-field edit-field-wide"><span>Nama pelanggan</span><input name="customer" type="text" maxlength="120" required></label><label class="edit-field"><span>Jumlah / berat</span><input name="quantity" type="number" min="0.1" step="0.1" required></label><label class="edit-field"><span>Satuan</span><select name="unit"><option value="kg">kg</option><option value="pakaian">Pakaian</option></select></label><label class="edit-field"><span>Harga satuan (Rp)</span><input name="unitPrice" type="number" min="0" step="1" required></label><label class="edit-field"><span>Total harga</span><input name="amount" type="number" readonly></label><label class="edit-field"><span>Status pembayaran</span><select name="status"><option value="Lunas">Lunas</option><option value="Belum Bayar">Belum Bayar</option></select></label><label class="edit-field"><span>Metode pembayaran</span><select name="method"><option value="Tunai">Tunai</option><option value="Transfer/QRIS">Transfer/QRIS</option></select></label>`}<div class="edit-form-actions"><button class="edit-cancel-button" type="button" data-close-edit>Batal</button><button class="edit-save-button" type="submit">Simpan perubahan</button></div>`;
+  const f = editTransactionForm.elements;
+  f.date.value = tx.date || '';
+  if (expense) { f.category.value = tx.category || 'Lainnya'; f.amount.value = Number(tx.amount) || 0; f.notes.value = tx.notes || ''; }
+  else {
+    f.customer.value = tx.customer || ''; f.quantity.value = Number(tx.quantity) || 0; f.unit.value = tx.unit || 'kg'; f.unitPrice.value = Number(tx.unitPrice) || 0; f.status.value = tx.status || 'Belum Bayar'; f.method.value = tx.method || 'Tunai';
+    const total = () => { f.amount.value = Math.round((Number(f.quantity.value) || 0) * (Number(f.unitPrice.value) || 0)); };
+    f.quantity.addEventListener('input', total); f.unitPrice.addEventListener('input', total); total();
+  }
+  editTransactionModal.hidden = false;
+  editTransactionForm.querySelector('input').focus();
+}
+if (editTransactionModal) editTransactionModal.addEventListener('click', (event) => { if (event.target === editTransactionModal || event.target.closest('[data-close-edit]')) closeTransactionEditor(); });
+if (editTransactionForm) editTransactionForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!editingTransactionId || !editTransactionForm.reportValidity()) return;
+  if (!databaseSyncAvailable) { editTransactionMessage.textContent = 'Database belum tersambung. Periksa koneksi sebelum menyimpan.'; return; }
+  const original = readFinanceTransactions().find((item) => String(item.id) === editingTransactionId);
+  if (!original) { editTransactionMessage.textContent = 'Transaksi tidak ditemukan. Muat ulang data dan coba lagi.'; return; }
+  const f = editTransactionForm.elements, updated = { ...original, date: f.date.value };
+  if (original.type === 'expense') { updated.category = f.category.value; updated.amount = Number(f.amount.value); updated.notes = f.notes.value.trim(); }
+  else {
+    updated.customer = f.customer.value.trim(); updated.quantity = Number(f.quantity.value); updated.unit = f.unit.value; updated.unitPrice = Number(f.unitPrice.value); updated.amount = Math.round(updated.quantity * updated.unitPrice); updated.status = f.status.value; updated.method = f.method.value;
+    if (updated.status === 'Belum Bayar') updated.paidAt = null;
+    else if (original.status !== 'Lunas') updated.paidAt = new Date().toISOString();
+  }
+  const save = editTransactionForm.querySelector('.edit-save-button'); save.disabled = true; editTransactionMessage.textContent = 'Menyimpan perubahan...';
+  try {
+    await sendDatabaseAction('update', { transaction: updated });
+    if (!await syncDatabase()) throw new Error('Perubahan tersimpan, tetapi data terbaru gagal dimuat ulang. Tekan Refresh Data.');
+    closeTransactionEditor(); refreshDashboardData(); renderTransactionHistory(); renderMonthlyHistory(); renderReceivables();
+  } catch (error) { editTransactionMessage.textContent = `Perubahan gagal disimpan: ${error.message}`; }
+  finally { if (save.isConnected) save.disabled = false; }
+});
+if (editTransactionForm) editTransactionForm.addEventListener('click', (event) => { if (event.target.closest('[data-close-edit]')) closeTransactionEditor(); });
+
 const historyListElement = document.getElementById('riwayat-transaksi');
 if (historyListElement) {
   historyListElement.addEventListener('click', async (event) => {
+    const editButton = event.target.closest('[data-edit-transaction]');
+    if (editButton) { openTransactionEditor(editButton.dataset.editTransaction); return; }
     const button = event.target.closest('[data-delete-transaction]');
     if (!button) return;
     const transactionId = button.dataset.deleteTransaction;

@@ -107,6 +107,14 @@
     </section>
     <footer class="summary-footer page-view" data-view="dashboard">Rapi Laundry <span>·</span> Ringkasan hari ini</footer>
       </main>
+      <section class="edit-transaction-modal" id="edit-transaction-modal" hidden role="dialog" aria-modal="true" aria-labelledby="edit-transaction-title">
+        <div class="edit-transaction-dialog">
+          <button class="receipt-close" type="button" data-close-edit aria-label="Tutup form edit">×</button>
+          <h2 id="edit-transaction-title">Edit Transaksi</h2>
+          <form class="edit-transaction-form" id="edit-transaction-form"></form>
+          <p class="edit-transaction-message" id="edit-transaction-message" role="status" aria-live="polite"></p>
+        </div>
+      </section>
       <section class="receipt-modal" id="receipt-modal" hidden role="dialog" aria-modal="true" aria-labelledby="receipt-title">
         <div class="receipt-dialog"><button class="receipt-close" type="button" data-close-receipt aria-label="Tutup struk">×</button>
           <article class="receipt-paper" id="receipt-paper"></article>

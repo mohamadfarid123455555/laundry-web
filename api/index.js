@@ -219,6 +219,59 @@ export default async function handler(req, res) {
       }
     }
 
+    if (action === "update") {
+      const item = body.transaction;
+      if (!item || typeof item !== "object" || !item.id || !/^\d{4}-\d{2}-\d{2}$/.test(String(item.date || "")) || Number.isNaN(Number(item.amount)) || Number(item.amount) < 0) {
+        return res.status(422).json({ error: "Data transaksi edit tidak valid." });
+      }
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        if (item.type === "expense") {
+          if (!item.category || String(item.category).length > 80 || String(item.notes || "").length > 120 || Number(item.amount) <= 0) {
+            throw new Error("VALIDATION:Kategori, catatan, atau nominal pengeluaran tidak valid.");
+          }
+          const result = await client.query(
+            `UPDATE expense_transactions SET transaction_date=$1, category=$2, amount=$3, notes=$4 WHERE id=$5 RETURNING id`,
+            [item.date, String(item.category), Number(item.amount), String(item.notes || ""), String(item.id)]
+          );
+          if (!result.rowCount) throw new Error("NOT_FOUND:Transaksi pengeluaran tidak ditemukan.");
+        } else if (item.type === "income") {
+          const name = String(item.customer || "").trim();
+          if (!name || name.length > 120 || !["kg", "pakaian"].includes(item.unit) || !["Lunas", "Belum Bayar"].includes(item.status) || !["Tunai", "Transfer/QRIS"].includes(item.method) || !Number.isFinite(Number(item.quantity)) || Number(item.quantity) <= 0 || !Number.isFinite(Number(item.unitPrice)) || Number(item.unitPrice) < 0) {
+            throw new Error("VALIDATION:Data pemasukan/pelanggan tidak valid.");
+          }
+          const customer = await client.query(
+            `INSERT INTO customers (name, normalized_name) VALUES ($1,$2)
+             ON CONFLICT (normalized_name) DO UPDATE SET name=EXCLUDED.name, updated_at=NOW() RETURNING id`,
+            [name, name.toLowerCase()]
+          );
+          const existing = await client.query("SELECT payment_status, paid_at FROM income_transactions WHERE id=$1 FOR UPDATE", [String(item.id)]);
+          if (!existing.rowCount) throw new Error("NOT_FOUND:Transaksi pemasukan tidak ditemukan.");
+          const changedToPaid = existing.rows[0].payment_status !== "Lunas" && item.status === "Lunas";
+          const paidAt = item.status === "Belum Bayar" ? null : (changedToPaid ? new Date().toISOString() : (item.paidAt ? toDbTimestamp(item.paidAt) : existing.rows[0].paid_at || new Date().toISOString()));
+          const result = await client.query(
+            `UPDATE income_transactions SET customer_id=$1, transaction_date=$2, quantity=$3, unit=$4, unit_price=$5, amount=$6, payment_status=$7, payment_method=$8, paid_at=$9 WHERE id=$10 RETURNING id`,
+            [customer.rows[0].id, item.date, Number(item.quantity), item.unit, Number(item.unitPrice), Number(item.amount), item.status, item.method, paidAt, String(item.id)]
+          );
+          if (!result.rowCount) throw new Error("NOT_FOUND:Transaksi pemasukan tidak ditemukan.");
+        } else {
+          throw new Error("VALIDATION:Jenis transaksi tidak dikenal.");
+        }
+        await client.query("COMMIT");
+        return res.status(200).json({ ok: true, id: String(item.id) });
+      } catch (err) {
+        await client.query("ROLLBACK");
+        if (typeof err?.message === "string" && (err.message.startsWith("VALIDATION:") || err.message.startsWith("NOT_FOUND:"))) {
+          const notFound = err.message.startsWith("NOT_FOUND:");
+          return res.status(notFound ? 404 : 422).json({ error: err.message.replace(/^(VALIDATION:|NOT_FOUND:)/, "") });
+        }
+        throw err;
+      } finally {
+        client.release();
+      }
+    }
+
     if (action === "settle") {
       if (!["Tunai", "Transfer/QRIS"].includes(body.method)) {
         return res.status(422).json({ error: "Metode pembayaran tidak valid." });

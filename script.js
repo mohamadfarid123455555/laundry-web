@@ -141,7 +141,7 @@ function renderRecentTransactions(transactions) {
 let activeReceiptId = null;
 function buildReceiptText(transaction) {
   const date = transaction.date ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${transaction.date}T12:00:00`)) : '-';
-  return [`RAPI LAUNDRY — Cabang Sudirman`, `STRUK PEMBAYARAN`, `Tanggal: ${date}`, `Pelanggan: ${transaction.customer || '-'}`, `Layanan: Setrika (${transaction.unit === 'kg' ? 'Berat' : 'Jumlah pakaian'})`, `Jumlah: ${transaction.quantity ?? '-'} ${transaction.unit || ''}`.trim(), `Harga satuan: ${moneyFormatter.format(Number(transaction.unitPrice) || 0)}`, `Total: ${moneyFormatter.format(Number(transaction.amount) || 0)}`, `Status: ${transaction.status || 'Belum Bayar'}`, `Metode bayar: ${transaction.method || '-'}`, `Terima kasih telah menggunakan layanan kami.`].join('\n');
+  return [`LAUNDRY`, `STRUK PEMBAYARAN`, `Tanggal: ${date}`, `Pelanggan: ${transaction.customer || '-'}`, `Layanan: Setrika (${transaction.unit === 'kg' ? 'Berat' : 'Jumlah pakaian'})`, `Jumlah: ${transaction.quantity ?? '-'} ${transaction.unit || ''}`.trim(), `Harga satuan: ${moneyFormatter.format(Number(transaction.unitPrice) || 0)}`, `Total: ${moneyFormatter.format(Number(transaction.amount) || 0)}`, `Status: ${transaction.status || 'Belum Bayar'}`, `Metode bayar: ${transaction.method || '-'}`, `Terima kasih telah menggunakan layanan kami.`].join('\n');
 }
 function openReceipt(transactionId) {
   const transaction = readFinanceTransactions().find((item) => String(item.id) === String(transactionId) && item.type !== 'expense');
@@ -152,12 +152,11 @@ function openReceipt(transactionId) {
   if (!paper || !modal) return;
   const text = buildReceiptText(transaction);
   paper.dataset.receiptText = text;
-  const title = document.createElement('h2'); title.id = 'receipt-title'; title.textContent = 'Rapi Laundry';
-  const branch = document.createElement('p'); branch.textContent = 'Cabang Sudirman';
+  const title = document.createElement('h2'); title.id = 'receipt-title'; title.textContent = 'Laundry';
   const divider = document.createElement('hr');
   const heading = document.createElement('strong'); heading.textContent = 'STRUK PEMBAYARAN';
   const details = document.createElement('pre'); details.textContent = text.slice(text.indexOf('Tanggal:'));
-  paper.replaceChildren(title, branch, divider, heading, details);
+  paper.replaceChildren(title, divider, heading, details);
   modal.hidden = false;
 }
 document.addEventListener('click', async (event) => {

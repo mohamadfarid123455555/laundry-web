@@ -21,11 +21,31 @@ async function syncDatabase() {
     refreshDashboardData();
     renderCustomerDirectory();
     renderCustomerSuggestions();
+    return true;
   } catch {
     databaseSyncAvailable = false;
     const note = document.querySelector('.finance-demo-note');
     if (note) note.textContent = 'Database belum tersambung; data lokal browser tetap ditampilkan.';
+    return false;
   }
+}
+
+const refreshDataButton = document.getElementById('refresh-data-button');
+if (refreshDataButton) {
+  refreshDataButton.addEventListener('click', async () => {
+    if (refreshDataButton.disabled) return;
+    const label = refreshDataButton.querySelector('[data-refresh-label]');
+    refreshDataButton.disabled = true;
+    refreshDataButton.classList.add('is-loading');
+    if (label) label.textContent = 'Memuat...';
+    const synced = await syncDatabase();
+    if (label) label.textContent = synced ? 'Data Diperbarui' : 'Coba Lagi';
+    window.setTimeout(() => {
+      refreshDataButton.disabled = false;
+      refreshDataButton.classList.remove('is-loading');
+      if (label) label.textContent = 'Refresh Data';
+    }, 1200);
+  });
 }
 
 function readFinanceTransactions() {

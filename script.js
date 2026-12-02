@@ -1,6 +1,32 @@
 const moneyFormatter = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
 
 const financeTransactionsKey = 'rapiLaundryFinanceTransactions';
+const apiEndpoint = 'api.php';
+let databaseSyncAvailable = false;
+async function sendDatabaseAction(action, data = {}) {
+  const response = await fetch(apiEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...data }) });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'Database request failed.');
+  return result;
+}
+async function syncDatabase() {
+  try {
+    const response = await fetch(apiEndpoint, { cache: 'no-store' });
+    if (!response.ok) throw new Error('API unavailable');
+    const data = await response.json();
+    if (!Array.isArray(data.transactions) || !Array.isArray(data.customers)) throw new Error('Invalid API response');
+    localStorage.setItem(financeTransactionsKey, JSON.stringify(data.transactions));
+    localStorage.setItem('rapiLaundrySetrikaCustomers', JSON.stringify(data.customers));
+    databaseSyncAvailable = true;
+    refreshDashboardData();
+    renderCustomerDirectory();
+    renderCustomerSuggestions();
+  } catch {
+    databaseSyncAvailable = false;
+    const note = document.querySelector('.finance-demo-note');
+    if (note) note.textContent = 'Database belum tersambung; data lokal browser tetap ditampilkan.';
+  }
+}
 
 function readFinanceTransactions() {
   try {
@@ -243,11 +269,15 @@ function renderCustomerTransactions(customerName) {
 
 const customerListElement = document.getElementById('customer-list');
 if (customerListElement) {
-  customerListElement.addEventListener('click', (event) => {
+  customerListElement.addEventListener('click', async (event) => {
     const deleteButton = event.target.closest('[data-delete-customer]');
     if (deleteButton) {
       const customerName = deleteButton.dataset.deleteCustomer;
       if (!window.confirm(`Hapus ${customerName} dari daftar pelanggan? Riwayat transaksinya tetap disimpan.`)) return;
+      if (databaseSyncAvailable) {
+        try { await sendDatabaseAction('delete_customer', { name: customerName }); }
+        catch (error) { window.alert(`Pelanggan gagal dihapus dari database: ${error.message}`); return; }
+      }
       const normalizedName = customerName.trim().toLocaleLowerCase('id-ID');
       const remainingNames = readCustomerNames().filter((name) => name.trim().toLocaleLowerCase('id-ID') !== normalizedName);
       try {
@@ -322,7 +352,7 @@ const receivablesSearchInput = document.getElementById('receivables-search');
 if (receivablesSearchInput) receivablesSearchInput.addEventListener('input', renderReceivables);
 const receivablesListElement = document.getElementById('receivables-list');
 if (receivablesListElement) {
-  receivablesListElement.addEventListener('click', (event) => {
+  receivablesListElement.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-settle-receivable]');
     if (!button) return;
     const transactionId = button.dataset.settleReceivable;
@@ -347,8 +377,13 @@ if (receivablesListElement) {
       target.status = 'Lunas';
       target.method = method;
       target.paidAt = new Date().toISOString();
+      if (databaseSyncAvailable) {
+        try { await sendDatabaseAction('settle', { id: transactionId, method }); }
+        catch (error) { window.alert(`Piutang gagal disimpan ke database: ${error.message}`); return; }
+      }
       localStorage.setItem(financeTransactionsKey, JSON.stringify(transactions));
       refreshDashboardData();
+      if (databaseSyncAvailable) syncDatabase();
     } catch {
       window.alert('Status piutang tidak dapat diperbarui. Periksa penyimpanan browser.');
     }
@@ -553,7 +588,7 @@ function renderTransactionHistory() {
 
 const historyListElement = document.getElementById('riwayat-transaksi');
 if (historyListElement) {
-  historyListElement.addEventListener('click', (event) => {
+  historyListElement.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-delete-transaction]');
     if (!button) return;
     const transactionId = button.dataset.deleteTransaction;
@@ -561,6 +596,10 @@ if (historyListElement) {
 
     try {
       const remaining = readFinanceTransactions().filter((transaction) => String(transaction.id) !== transactionId);
+      if (databaseSyncAvailable) {
+        try { await sendDatabaseAction('delete', { id: transactionId }); }
+        catch (error) { window.alert(`Transaksi gagal dihapus dari database: ${error.message}`); return; }
+      }
       localStorage.setItem(financeTransactionsKey, JSON.stringify(remaining));
       renderTransactionHistory();
       renderMonthlyHistory();
@@ -590,12 +629,13 @@ function scheduleDailyHistoryRefresh() {
 }
 
 scheduleDailyHistoryRefresh();
-window.addEventListener('focus', refreshDashboardData);
+window.addEventListener('focus', () => { refreshDashboardData(); syncDatabase(); });
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) refreshDashboardData();
+  if (!document.hidden) { refreshDashboardData(); syncDatabase(); }
 });
 
 refreshDashboardData();
+syncDatabase();
 window.addEventListener('storage', (event) => {
   if (event.key === financeTransactionsKey) refreshDashboardData();
 });
@@ -608,7 +648,7 @@ if (expenseForm) {
   const todayLocal = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   expenseDate.value = todayLocal;
 
-  expenseForm.addEventListener('submit', (event) => {
+  expenseForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!expenseForm.reportValidity()) return;
     const amount = Number(expenseForm.elements.amount.value);
@@ -623,11 +663,13 @@ if (expenseForm) {
     };
 
     try {
+      if (databaseSyncAvailable) await sendDatabaseAction('save', { transaction: entry });
+      else { expenseMessage.textContent = 'Database belum tersambung. Jalankan aplikasi melalui Laragon sebelum menyimpan.'; return; }
       const transactions = readFinanceTransactions();
       transactions.push(entry);
       localStorage.setItem(financeTransactionsKey, JSON.stringify(transactions));
-    } catch {
-      expenseMessage.textContent = 'Data tidak dapat disimpan. Pastikan penyimpanan browser tersedia.';
+    } catch (error) {
+      expenseMessage.textContent = databaseSyncAvailable ? `Gagal menyimpan ke database: ${error.message}` : 'Data tidak dapat disimpan. Pastikan penyimpanan browser tersedia.';
       return;
     }
 
@@ -780,7 +822,7 @@ if (setrikaForm) {
   quantityInput.addEventListener('input', updateSetrikaTotal);
   unitPriceInput.addEventListener('input', updateSetrikaTotal);
 
-  setrikaForm.addEventListener('submit', (event) => {
+  setrikaForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!setrikaForm.reportValidity()) return;
 
@@ -810,6 +852,8 @@ if (setrikaForm) {
       method,
     };
     try {
+      if (databaseSyncAvailable) await sendDatabaseAction('save', { transaction });
+      else { messageElement.textContent = 'Database belum tersambung. Jalankan aplikasi melalui Laragon sebelum menyimpan.'; return; }
       const transactions = readFinanceTransactions();
       transactions.push(transaction);
       localStorage.setItem(financeTransactionsKey, JSON.stringify(transactions));

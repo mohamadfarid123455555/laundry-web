@@ -13,16 +13,13 @@
       <a class="sidebar-brand" href="#dashboard"><span class="brand-mark">R</span><span>Rapi Laundry<small>Cabang Sudirman</small></span></a>
       <p class="sidebar-label">MENU UTAMA</p>
       <nav class="dashboard-nav" aria-label="Navigasi dashboard">
-        <a class="dashboard-nav-item active" href="#dashboard" data-view-link="dashboard" aria-current="page"><span>▦</span>Dashboard</a>
-        <a class="dashboard-nav-item" href="#input-pemasukan-setrika" data-view-link="income"><span>＋</span>Input Pemasukan (Order Setrika)</a>
-        <a class="dashboard-nav-item" href="#input-pengeluaran-operasional" data-view-link="expense"><span>−</span>Input Pengeluaran (Operasional)</a>
-        <a class="dashboard-nav-item" href="#riwayat-transaksi" data-view-link="history"><span>▤</span>Riwayat Transaksi</a>
-        <a class="dashboard-nav-item" href="#riwayat-transaksi-bulanan" data-view-link="monthly"><span>▦</span>Riwayat Transaksi Bulanan</a>
-        <a class="dashboard-nav-item" href="#piutang" data-view-link="receivables"><span>Rp</span>Piutang</a>
-        <a class="dashboard-nav-item" href="#pelanggan" data-view-link="customers"><span>♙</span>Pelanggan</a>
-        <a class="dashboard-nav-item" href="#layanan"><span>◇</span>Layanan & Tarif</a>
-        <a class="dashboard-nav-item" href="#laporan"><span>▥</span>Laporan</a>
-        <a class="dashboard-nav-item" href="#pengaturan"><span>⚙</span>Pengaturan</a>
+        <a class="dashboard-nav-item active" href="#dashboard" data-view-link="dashboard" aria-current="page"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span class="nav-label-text">Dashboard</span></a>
+        <a class="dashboard-nav-item" href="#input-pemasukan-setrika" data-view-link="income"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="nav-label-text">Order Masuk</span></a>
+        <a class="dashboard-nav-item" href="#input-pengeluaran-operasional" data-view-link="expense"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M4 7h16M4 17h16" opacity=".55"/></svg><span class="nav-label-text">Biaya Operasional</span></a>
+        <a class="dashboard-nav-item" href="#riwayat-transaksi" data-view-link="history"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h8l4 4V20a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M14.5 3.5v5h5M9 13h6M9 17h6"/></svg><span class="nav-label-text">Riwayat Harian</span></a>
+        <a class="dashboard-nav-item" href="#riwayat-transaksi-bulanan" data-view-link="monthly"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M7.5 3v4M16.5 3v4M3.5 9.5h17M8 13h.01M12 13h.01M16 13h.01M8 16.5h.01M12 16.5h.01"/></svg><span class="nav-label-text">Arsip Bulanan</span></a>
+        <a class="dashboard-nav-item" href="#piutang" data-view-link="receivables"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5c-.8-.8-1.8-1.2-3.3-1.2-1.8 0-3 .9-3 2.2 0 3.4 6.2 1.4 6.2 4.8 0 1.3-1.2 2.3-3.2 2.3-1.5 0-2.7-.5-3.7-1.5M12 5.5v13"/></svg><span class="nav-label-text">Piutang</span></a>
+        <a class="dashboard-nav-item" href="#pelanggan" data-view-link="customers"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.4-3.4 2.7-5.2 6.5-5.2s6.1 1.8 6.5 5.2"/></svg><span class="nav-label-text">Pelanggan</span></a>
       </nav>
       <div class="sidebar-profile"><span class="profile-avatar">A</span><span><strong>Admin</strong><small>Administrator</small></span></div>
     </aside>
@@ -110,6 +107,13 @@
     </section>
     <footer class="summary-footer page-view" data-view="dashboard">Rapi Laundry <span>·</span> Ringkasan hari ini</footer>
       </main>
+      <section class="receipt-modal" id="receipt-modal" hidden role="dialog" aria-modal="true" aria-labelledby="receipt-title">
+        <div class="receipt-dialog"><button class="receipt-close" type="button" data-close-receipt aria-label="Tutup struk">×</button>
+          <article class="receipt-paper" id="receipt-paper"></article>
+          <div class="receipt-actions"><button type="button" class="receipt-action" data-print-receipt>Cetak Struk</button><button type="button" class="receipt-action receipt-whatsapp" data-share-receipt>Bagikan ke WA</button><button type="button" class="receipt-action" data-copy-receipt>Salin Teks</button></div>
+          <p class="receipt-toast" id="receipt-toast" role="status" aria-live="polite"></p>
+        </div>
+      </section>
     </div>
   </div>
   <script src="script.js"></script>

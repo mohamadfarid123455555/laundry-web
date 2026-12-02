@@ -92,6 +92,40 @@ function renderRecentTransactions(transactions) {
   }));
 }
 
+let activeReceiptId = null;
+function buildReceiptText(transaction) {
+  const date = transaction.date ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${transaction.date}T12:00:00`)) : '-';
+  return [`RAPI LAUNDRY — Cabang Sudirman`, `STRUK PEMBAYARAN`, `Tanggal: ${date}`, `Pelanggan: ${transaction.customer || '-'}`, `Layanan: Setrika (${transaction.unit === 'kg' ? 'Berat' : 'Jumlah pakaian'})`, `Jumlah: ${transaction.quantity ?? '-'} ${transaction.unit || ''}`.trim(), `Harga satuan: ${moneyFormatter.format(Number(transaction.unitPrice) || 0)}`, `Total: ${moneyFormatter.format(Number(transaction.amount) || 0)}`, `Status: ${transaction.status || 'Belum Bayar'}`, `Metode bayar: ${transaction.method || '-'}`, `Terima kasih telah menggunakan layanan kami.`].join('\n');
+}
+function openReceipt(transactionId) {
+  const transaction = readFinanceTransactions().find((item) => String(item.id) === String(transactionId) && item.type !== 'expense');
+  if (!transaction) return;
+  activeReceiptId = String(transaction.id);
+  const paper = document.getElementById('receipt-paper');
+  const modal = document.getElementById('receipt-modal');
+  if (!paper || !modal) return;
+  const text = buildReceiptText(transaction);
+  paper.dataset.receiptText = text;
+  const title = document.createElement('h2'); title.id = 'receipt-title'; title.textContent = 'Rapi Laundry';
+  const branch = document.createElement('p'); branch.textContent = 'Cabang Sudirman';
+  const divider = document.createElement('hr');
+  const heading = document.createElement('strong'); heading.textContent = 'STRUK PEMBAYARAN';
+  const details = document.createElement('pre'); details.textContent = text.slice(text.indexOf('Tanggal:'));
+  paper.replaceChildren(title, branch, divider, heading, details);
+  modal.hidden = false;
+}
+document.addEventListener('click', async (event) => {
+  const receiptButton = event.target.closest('[data-receipt-id]');
+  if (receiptButton) { openReceipt(receiptButton.dataset.receiptId); return; }
+  if (event.target.closest('[data-close-receipt]')) { document.getElementById('receipt-modal').hidden = true; return; }
+  const paper = document.getElementById('receipt-paper');
+  if (event.target.closest('[data-print-receipt]')) window.print();
+  if (event.target.closest('[data-share-receipt]') && activeReceiptId) window.open(`https://wa.me/?text=${encodeURIComponent(paper.dataset.receiptText || '')}`, '_blank', 'noopener');
+  if (event.target.closest('[data-copy-receipt]') && paper) {
+    try { await navigator.clipboard.writeText(paper.dataset.receiptText || ''); document.getElementById('receipt-toast').textContent = 'Teks struk berhasil disalin.'; }
+    catch { document.getElementById('receipt-toast').textContent = 'Clipboard tidak tersedia pada browser ini.'; }
+  }
+});
 function readCustomerNames() {
   try {
     const saved = JSON.parse(localStorage.getItem('rapiLaundrySetrikaCustomers') || '[]');
@@ -200,7 +234,8 @@ function renderCustomerTransactions(customerName) {
     const amount = document.createElement('strong');
     amount.className = 'history-amount';
     amount.textContent = `+${moneyFormatter.format(Number(transaction.amount) || 0)}`;
-    row.append(description, amount);
+    const receiptButton = document.createElement('button'); receiptButton.type = 'button'; receiptButton.className = 'history-delete history-receipt'; receiptButton.dataset.receiptId = String(transaction.id); receiptButton.textContent = 'Struk';
+    row.append(description, amount, receiptButton);
     transactionList.append(row);
   });
   detail.append(transactionList);
@@ -410,7 +445,11 @@ function renderMonthlyHistory() {
         deleteButton.className = 'history-delete';
         deleteButton.dataset.deleteTransaction = String(transaction.id || '');
         deleteButton.textContent = 'Hapus';
-        row.append(details, amount, deleteButton);
+        const actions = document.createElement('div');
+        actions.className = 'history-actions';
+        actions.append(deleteButton);
+        if (!isExpense) { const receiptButton = document.createElement('button'); receiptButton.type = 'button'; receiptButton.className = 'history-delete history-receipt'; receiptButton.dataset.receiptId = String(transaction.id); receiptButton.textContent = 'Struk'; actions.append(receiptButton); }
+        row.append(details, amount, actions);
         list.append(row);
       });
       group.append(list);
@@ -499,7 +538,11 @@ function renderTransactionHistory() {
     removeButton.textContent = 'Hapus';
     removeButton.setAttribute('aria-label', `Hapus transaksi ${heading.textContent}`);
 
-      item.append(details, amount, removeButton);
+      const actions = document.createElement('div');
+      actions.className = 'history-actions';
+      actions.append(removeButton);
+      if (!isExpense) { const receiptButton = document.createElement('button'); receiptButton.type = 'button'; receiptButton.className = 'history-delete history-receipt'; receiptButton.dataset.receiptId = String(transaction.id); receiptButton.textContent = 'Struk'; actions.append(receiptButton); }
+      item.append(details, amount, actions);
       return item;
     }));
   }
@@ -781,6 +824,7 @@ if (setrikaForm) {
     }
 
     messageElement.textContent = `Pemasukan ${formatRupiah(total)} untuk ${customerName} (${status}, ${method}) berhasil disimpan.`;
+    openReceipt(transaction.id);
     refreshDashboardData();
     setrikaForm.reset();
     transactionDateInput.value = localDate;

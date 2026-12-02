@@ -44,4 +44,4 @@ CREATE TABLE IF NOT EXISTS deleted_customers (
 
 -- Status pembayaran dan riwayat tersimpan pada transaksi pemasukan, sehingga pelunasan
 -- memperbarui piutang dan saldo kas pada catatan yang sama.
-
+SELECT 'laundry_db schema ready' AS status;

@@ -1,7 +1,7 @@
 const moneyFormatter = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
 
 const financeTransactionsKey = 'rapiLaundryFinanceTransactions';
-const apiEndpoint = 'api.php';
+const apiEndpoint = '/api';
 let databaseSyncAvailable = false;
 async function sendDatabaseAction(action, data = {}) {
   const response = await fetch(apiEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...data }) });
